@@ -1,5 +1,9 @@
 # nonand2 Plus 17 Trainer
 
+**[ダウンロード](../../releases/latest)** ｜ [入れ方](#入れ方) ｜ [使い方](#使い方) ｜ [ゲームの Steam ページ](https://store.steampowered.com/app/3942480/)
+
+**English:** Unofficial trainer with 17 functions (a control window plus a BepInEx 6 plugin) for the single-player Steam game *The NOexistenceN of Morphean Paradox : The Forest of Silver Shallots* (不/存在的逐梦者：银葱之森, app ID 3942480). Documentation is in Japanese.
+
 『存在/しない逐夢者：銀葱の森』用のシングルプレイ向けチートトレーナーです。
 
 - `nonand2_Trainer.exe` … チートの操作画面（どこに置いても動きます）
@@ -8,7 +12,6 @@
 2 つは共有メモリで連携します。
 
 非公式のツールです。ゲームの開発元・販売元とは関係ありません。
-Unofficial single-player trainer for the Steam game with app ID 3942480. Documentation is in Japanese.
 
 ## ダウンロード
 
