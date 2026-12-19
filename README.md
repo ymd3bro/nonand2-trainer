@@ -7,7 +7,17 @@
 
 2 つは共有メモリで連携します。
 
+非公式のツールです。ゲームの開発元・販売元とは関係ありません。
+Unofficial single-player trainer for the Steam game with app ID 3942480. Documentation is in Japanese.
+
+## ダウンロード
+
+ビルド済みファイルは [Releases](../../releases/latest) の `nonand2-trainer-*.zip` です。
+
 ## 入れ方
+
+必要なもの：ゲーム本体（Steam 版）と、[BepInEx 6（IL2CPP / Windows x64 版）](https://builds.bepinex.dev/projects/bepinex_be)。
+開発時の環境は BepInEx 6.0.0-be.793、Unity 2022.3.62f2 です。
 
 1. ゲームフォルダに BepInEx 6 (IL2CPP 版) を導入し、一度ゲームを起動して終了する。
 2. `Nonand2TrainerBridge.dll` を `<ゲームフォルダ>\BepInEx\plugins\` に置く。
@@ -67,5 +77,35 @@
 
 - 最近の修正（SAN 消費スキル使用時に落ちる問題への対処、全基礎ステータス +50 の修正、予約機能）は、
   ゲームを起動しての動作確認がまだ十分ではありません。
-- 不具合があれば `<ゲームフォルダ>\BepInEx\LogOutput.log` と `ErrorLog.log` の該当行を教えてください。
+- 不具合があれば `<ゲームフォルダ>\BepInEx\LogOutput.log` と `ErrorLog.log` の該当行を添えて [Issues](../../issues) で教えてください。
 - シングルプレイ用です。使用は自己責任で、セーブデータのバックアップをおすすめします。
+- ゲームのアップデートで動かなくなることがあります。
+- このリポジトリには、ゲームのファイル・画像、BepInEx 本体は含まれていません。
+
+## ビルド
+
+Windows 付属の C# コンパイラ（.NET Framework 4）だけでビルドできます。SDK は不要です。
+
+```powershell
+.\build.ps1 -GameDir 'D:\SteamLibrary\steamapps\common\nonand2'
+```
+
+`-GameDir` には BepInEx を導入済みのゲームフォルダを指定します。成果物は `build\` に出ます。
+exe にアイコンを付けたい場合は、同じフォルダに `trainer_icon.ico` を置いてからビルドします。
+
+## 更新履歴
+
+- **1.0.0** … 最初の公開版。
+
+1.0.0 は [nonand2-mods](https://github.com/ymd3bro/nonand2-mods) リポジトリの `trainer` フォルダで公開していました。
+
+## 関連
+
+同じゲーム用の MOD です。それぞれ独立していて、片方だけでも使えます。
+
+- [nonand2-dialog-keys](https://github.com/ymd3bro/nonand2-dialog-keys) … 会話の選択肢を数字キーで選ぶ、キー設定、敵レベル表示などのプラグイン
+- [nonand2-jp-patch](https://github.com/ymd3bro/nonand2-jp-patch) … 非公式の日本語化パッチ
+
+## ライセンス
+
+[MIT License](LICENSE)
