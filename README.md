@@ -97,7 +97,9 @@ exe にアイコンを付けたい場合は、同じフォルダに `trainer_ico
 
 - **1.0.0** … 最初の公開版。
 
-1.0.0 は [nonand2-mods](https://github.com/ymd3bro/nonand2-mods) リポジトリの `trainer` フォルダで公開していました。
+1.0.0 は nonand2-mods リポジトリ（~~[https://github.com/ymd3bro/nonand2-mods](https://github.com/ymd3bro/nonand2-mods)~~）の `trainer` フォルダで公開していました。
+
+> 取り消し線を引いた URL は、リポジトリが削除されたため現在は使えません。開いても「404 Not Found」になり、当時のファイルやリリースも見られなくなっています。この MOD は、いまご覧のリポジトリで公開を続けています。
 
 ## 関連
 
