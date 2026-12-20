@@ -11,6 +11,16 @@ The two communicate through shared memory.
 
 This is an unofficial tool. It is not affiliated with the developer or publisher of the game.
 
+## Screenshots
+
+![Combat tab](docs/combat-en.png)
+
+| Exploration | Growth | Settings |
+| --- | --- | --- |
+| [![Exploration tab](docs/explore-en.png)](docs/explore-en.png) | [![Growth tab](docs/growth-en.png)](docs/growth-en.png) | [![Settings tab](docs/settings-en.png)](docs/settings-en.png) |
+
+The window of v1.1.1. Gold and the other values are sample values.
+
 ## Download
 
 Get `nonand2-trainer-*.zip` from [Releases](https://github.com/ymd3bro/nonand2-trainer/releases/latest).
@@ -96,7 +106,7 @@ Enabled = false
 ## About the window
 
 - The pictures at the top and on the left are loaded at startup from the copies that Steam keeps on your PC for the library view
-  (neither this repository nor the exe contains them). If they are not found, the window is shown without them.
+  (the exe does not contain them). If they are not found, the window is shown without them.
   To use your own picture on the left, put `trainer_cover.png` (or `.jpg`) in the same folder as the exe.
 - The "∧" button at the top right folds the window up to its title row.
 - The number next to a tab is how many of its switches are ON.
@@ -110,7 +120,8 @@ Enabled = false
   `<game folder>\BepInEx\LogOutput.log` and `ErrorLog.log`.
 - For single-player use only. Use it at your own risk, and back up your save data first.
 - A game update may break the trainer.
-- This repository contains no game files or pictures, and does not include BepInEx.
+- This repository contains no game files and does not include BepInEx.
+  The game art visible in the screenshots belongs to its rights holders and is not covered by the MIT License.
 
 ## Building
 
