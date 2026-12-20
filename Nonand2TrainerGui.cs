@@ -15,7 +15,7 @@ namespace Nonand2PlusTrainer
 {
     static class Program
     {
-        public const string VERSION = "1.2.0";
+        public const string VERSION = "1.1.0";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -53,7 +53,7 @@ namespace Nonand2PlusTrainer
     }
 
     // What is remembered between starts, in "nonand2_Trainer.lang" next to the exe: the language
-    // on the first line (the whole file up to 1.1.0), then name=value lines.
+    // on the first line (the whole file in 1.0.0), then name=value lines.
     public static class Prefs
     {
         public const int MIN_OPACITY = 40;
@@ -228,7 +228,7 @@ namespace Nonand2PlusTrainer
             InitUi();
 
             _tickTimer = new System.Windows.Forms.Timer();
-            _tickTimer.Interval = 45;
+            _tickTimer.Interval = 15;
             _tickTimer.Tick += OnTimerTick;
             _tickTimer.Start();
         }
@@ -627,10 +627,10 @@ namespace Nonand2PlusTrainer
             _flashShown = flashing;
 
             _procCheckCounter++;
-            if (_procCheckCounter >= 6) // every ~270ms
+            bool changed = false;
+            if (_procCheckCounter >= 25) // about twice a second; the only slow part
             {
                 _procCheckCounter = 0;
-                bool changed = false;
 
                 try
                 {
@@ -646,7 +646,10 @@ namespace Nonand2PlusTrainer
                     }
                 }
                 catch { }
+            }
 
+            // The game's values, on every tick
+            {
                 if (_acc != null)
                 {
                     long hbTicks = _acc.ReadInt64(64);

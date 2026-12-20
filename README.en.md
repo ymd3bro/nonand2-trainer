@@ -57,7 +57,8 @@ Enabled = false
 - **Language:** choose **"日本語" / "English"** on the "Settings" tab. Your choice, the window opacity and the accent color are saved in `nonand2_Trainer.lang` next to the exe.
   Until you choose, the window is in Japanese if the Windows region or display language is Japanese, and in English otherwise.
 - Hotkeys only work while the game or the trainer window is in front.
-- **Insert** shows the trainer over the game or minimizes it (1.2.0). It cannot appear over a game in exclusive full screen.
+- The game keeps running behind the trainer, so what you click is applied at once (with the plugin installed, the game does not pause when you switch to another window).
+- **Insert** shows the trainer over the game or minimizes it. It cannot appear over a game in exclusive full screen.
 - If your PC has no numpad, choose "Laptop" on the "Settings" tab to use `Alt+digit` / `Ctrl+digit` instead.
 - Instant actions pressed before the game is running (or before a save is loaded) are queued and applied automatically after you load a save.
 - Closing the trainer turns every switch OFF.
@@ -123,9 +124,10 @@ To give the exe an icon, put `trainer_icon.ico` in the same folder before buildi
 
 ## Changelog
 
-- **1.2.0** … New window design (tabs, live values, log, opacity, accent color, Insert key). The 17 functions and the plugin (DLL) are the same as in 1.1.0.
-- **1.1.0** … The trainer window can be switched to English. The functions and the plugin (DLL) are the same as in 1.0.0.
-- **1.0.0** … First public release.
+- **1.1.0** … New window design (tabs, live values, log, opacity, accent color, Insert key). What you do in the trainer is applied in the game at once. Replace both the exe and the plugin (DLL).
+- **1.0.0** … First public version (17 functions, window in Japanese and English).
+
+The versions were renumbered on 2026-12-20: 1.0.0 covers what was released as 1.0.0 and 1.1.0 (added English) until then, and 1.1.0 was briefly released as 1.2.0.
 
 ## License
 

@@ -10,7 +10,7 @@ using HarmonyLib;
 
 namespace Nonand2TrainerBridge
 {
-    [BepInPlugin("com.nonand2.plustrainer.bridge", "Nonand2 Plus 17 Trainer Bridge", "1.0.0")]
+    [BepInPlugin("com.nonand2.plustrainer.bridge", "Nonand2 Plus 17 Trainer Bridge", "1.1.0")]
     public class TrainerBridgePlugin : BasePlugin
     {
         internal static ManualLogSource LoggerInst;
@@ -98,6 +98,8 @@ namespace Nonand2TrainerBridge
         private static MethodInfo _mRecoverTeamEnergy;
         private static MethodInfo _mGameSuccess;
         private static PropertyInfo _pTimeScale;
+        private static PropertyInfo _pRunInBackground;
+        private static bool _runInBackgroundLogged = false;
 
         public static void InitSharedMemory()
         {
@@ -221,7 +223,27 @@ namespace Nonand2TrainerBridge
                 _pTimeScale = _tTime.GetProperty("timeScale", BindingFlags.Public | BindingFlags.Static);
             }
 
+            Type tApplication = FindGameType("UnityEngine.Application", "Il2CppUnityEngine.Application");
+            if (tApplication != null)
+                _pRunInBackground = tApplication.GetProperty("runInBackground", BindingFlags.Public | BindingFlags.Static);
+
             _typesResolved = (_tPlayerModel != null && _tCharacterModel != null);
+        }
+
+        // A click on the trainer window takes the focus from the game. If Unity then stops the
+        // game's frames, nothing is applied until the player goes back to it, so keep it running.
+        private static void KeepRunningInBackground()
+        {
+            if (_pRunInBackground == null) return;
+            try
+            {
+                if (Convert.ToBoolean(_pRunInBackground.GetValue(null, null))) return;
+                _pRunInBackground.SetValue(null, true, null);
+                if (!_runInBackgroundLogged && TrainerBridgePlugin.LoggerInst != null)
+                    TrainerBridgePlugin.LoggerInst.LogInfo("[PlusTrainer] The game paused in the background; it now keeps running there.");
+                _runInBackgroundLogged = true;
+            }
+            catch { _pRunInBackground = null; }
         }
 
         private static object GetSingletonInstance(Type modelType)
@@ -329,9 +351,10 @@ namespace Nonand2TrainerBridge
                 if (_reserved.Count > 0) ProcessReservedCommands();
 
                 _frameCounter++;
-                if (_frameCounter >= 12)
+                if (_frameCounter >= 4)
                 {
                     _frameCounter = 0;
+                    KeepRunningInBackground();
                     WriteTelemetry();
                 }
             }
