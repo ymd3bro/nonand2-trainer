@@ -17,7 +17,15 @@ Get `nonand2-trainer-*.zip` from [Releases](https://github.com/ymd3bro/nonand2-t
 
 ## Installation
 
-You need the Steam version of the game and [BepInEx 6 (IL2CPP / Windows x64)](https://builds.bepinex.dev/projects/bepinex_be).
+**Requirements**
+
+| Requirement | Download |
+| --- | --- |
+| The game (Steam version) | [Steam store page](https://store.steampowered.com/app/3942480/) |
+| BepInEx 6 (IL2CPP / Windows x64) | [BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0.zip](https://builds.bepinex.dev/projects/bepinex_be/793/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793%2Bdbc82f0.zip) (direct download, about 34 MB) |
+| This trainer | `nonand2-trainer-*.zip` from [Releases](https://github.com/ymd3bro/nonand2-trainer/releases/latest) |
+
+Other BepInEx builds are on the [official list](https://builds.bepinex.dev/projects/bepinex_be) (choose the zip that starts with `BepInEx-Unity.IL2CPP-win-x64-`).
 Developed with BepInEx 6.0.0-be.793 and Unity 2022.3.62f2.
 
 1. Install BepInEx 6 (IL2CPP) into the game folder, then start the game once and close it.

@@ -21,7 +21,15 @@
 
 ## 入れ方
 
-必要なもの：ゲーム本体（Steam 版）と、[BepInEx 6（IL2CPP / Windows x64 版）](https://builds.bepinex.dev/projects/bepinex_be)。
+**必要なもの**
+
+| 必要なもの | ダウンロード |
+| --- | --- |
+| ゲーム本体（Steam 版） | [Steam ストアページ](https://store.steampowered.com/app/3942480/) |
+| BepInEx 6（IL2CPP / Windows x64 版） | [BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0.zip](https://builds.bepinex.dev/projects/bepinex_be/793/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793%2Bdbc82f0.zip)（直接ダウンロード、約 34 MB） |
+| このトレーナー | [Releases](https://github.com/ymd3bro/nonand2-trainer/releases/latest) の `nonand2-trainer-*.zip` |
+
+BepInEx のほかのビルドは[公式の一覧](https://builds.bepinex.dev/projects/bepinex_be)にあります（`BepInEx-Unity.IL2CPP-win-x64-` で始まる zip を選びます）。
 開発時の環境は BepInEx 6.0.0-be.793、Unity 2022.3.62f2 です。
 
 1. ゲームフォルダに BepInEx 6 (IL2CPP 版) を導入し、一度ゲームを起動して終了する。
