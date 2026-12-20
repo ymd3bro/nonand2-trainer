@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.IO.MemoryMappedFiles;
@@ -17,6 +15,8 @@ namespace Nonand2PlusTrainer
 {
     static class Program
     {
+        public const string VERSION = "1.2.0";
+
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 
@@ -24,7 +24,7 @@ namespace Nonand2PlusTrainer
         static void Main()
         {
             try { SetProcessDPIAware(); } catch { }
-            L.Load();
+            Prefs.Load();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -43,13 +43,22 @@ namespace Nonand2PlusTrainer
         }
     }
 
-    // Display language. The choice is kept in "nonand2_Trainer.lang" next to the exe; without that
-    // file the window is Japanese on a PC with Japanese regional or display settings, else English.
+    // Texts in the display language. Without a saved choice the window is Japanese on a PC with
+    // Japanese regional or display settings, else English.
     public static class L
     {
         public static bool En;
 
         public static string T(string ja, string en) { return En ? en : ja; }
+    }
+
+    // What is remembered between starts, in "nonand2_Trainer.lang" next to the exe: the language
+    // on the first line (the whole file up to 1.1.0), then name=value lines.
+    public static class Prefs
+    {
+        public const int MIN_OPACITY = 40;
+        public static int Opacity = 100;    // of the window, in percent
+        public static int Accent = 0;       // 0 silver, 1 crimson, 2 white
 
         private static string FilePath
         {
@@ -58,32 +67,44 @@ namespace Nonand2PlusTrainer
 
         public static void Load()
         {
-            En = CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "ja" &&
-                 CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "ja";
+            L.En = CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "ja" &&
+                   CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "ja";
             try
             {
                 if (!File.Exists(FilePath)) return;
-                string saved = File.ReadAllText(FilePath).Trim().ToLowerInvariant();
-                if (saved == "en") En = true;
-                else if (saved == "ja") En = false;
+                foreach (string raw in File.ReadAllLines(FilePath))
+                {
+                    string line = raw.Trim().ToLowerInvariant();
+                    int n;
+                    if (line == "en") L.En = true;
+                    else if (line == "ja") L.En = false;
+                    else if (line.StartsWith("opacity=") && int.TryParse(line.Substring(8), out n))
+                        Opacity = Math.Max(MIN_OPACITY, Math.Min(100, n));
+                    else if (line.StartsWith("accent=") && int.TryParse(line.Substring(7), out n))
+                        Accent = Math.Max(0, Math.Min(2, n));
+                }
             }
             catch { }
         }
 
         public static void Save()
         {
-            // A read-only folder only means that the choice is not remembered
-            try { File.WriteAllText(FilePath, En ? "en" : "ja"); } catch { }
+            // A read-only folder only means that the choices are not remembered
+            try
+            {
+                File.WriteAllLines(FilePath, new string[] { L.En ? "en" : "ja", "opacity=" + Opacity, "accent=" + Accent });
+            }
+            catch { }
         }
     }
 
-    // One line of the option list: hotkey, switch, name
+    // One function: hotkeys, name, explanation
     public class CheatRow
     {
         public string TitleJa, TitleEn;
         public string InfoJa, InfoEn;
         public string Title { get { return L.T(TitleJa, TitleEn); } }
-        public string Info { get { return L.T(InfoJa, InfoEn); } }   // shown as a tooltip on the "!" mark
+        public string Info { get { return L.T(InfoJa, InfoEn); } }
         public string NumKeyLabel;
         public string AltKeyLabel;
         public int VkNum;
@@ -91,16 +112,12 @@ namespace Nonand2PlusTrainer
         public int VkAlt;
         public bool NeedCtrlAlt;
         public bool NeedAltAlt;
-        public Rectangle RowRect;    // click area
-        public Rectangle KeyRect;
-        public Rectangle SwitchRect;
-        public Rectangle LabelRect;
-        public Rectangle InfoRect;
     }
 
     public class CheatToggleItem : CheatRow
     {
         public bool IsOn;
+        public float Anim;          // position of the switch's knob, 0 = off, 1 = on
         public int MmfOffset;
     }
 
@@ -112,7 +129,7 @@ namespace Nonand2PlusTrainer
         public DateTime FlashUntil;
     }
 
-    public class TrainerForm : Form
+    public partial class TrainerForm : Form
     {
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
@@ -134,6 +151,7 @@ namespace Nonand2PlusTrainer
 
         private const int VK_CONTROL = 0x11;
         private const int VK_MENU = 0x12; // Alt
+        private const int VK_INSERT = 0x2D;
         private const int VK_NUMPAD0 = 0x60;
         private const int VK_NUMPAD1 = 0x61;
         private const int VK_NUMPAD2 = 0x62;
@@ -153,24 +171,8 @@ namespace Nonand2PlusTrainer
         private const int CMD_QUEUE_CAPACITY = 64;
         private const int OFFSET_RESERVED_COUNT = 108;
 
-        private static string GameTitle
-        {
-            get
-            {
-                return L.T("存在/しない逐夢者：銀葱の森",
-                    "The NOexistenceN of Morphean Paradox : The Forest of Silver Shallots");
-            }
-        }
         private const string GAME_EXE = "project_nonmp.exe";
         private const string STEAM_APP_ID = "3942480";
-        private static string DefaultNote
-        {
-            get
-            {
-                return L.T("ホットキーは、ゲームかこの画面が前面にあるときだけ反応します。",
-                    "Hotkeys only work while the game or this window is in front.");
-            }
-        }
 
         private MemoryMappedFile _mmf;
         private MemoryMappedViewAccessor _acc;
@@ -199,89 +201,31 @@ namespace Nonand2PlusTrainer
         private bool _liveInCombat = false;
         private int _liveReserved = 0; // reserved commands the bridge is holding until a save is loaded
 
-        private string _statusToast = DefaultNote;
-        private Color _statusToastColor;
-
         private TextBox _goldAmountBox;
-        private ToolTip _tip;
-        private CheatRow _tipRow;
         private System.Windows.Forms.Timer _tickTimer;
         private Icon _gameIcon;
-        private Image _cover;
-
-        // ---- layout: everything is laid out for 96 DPI and multiplied by _scale ----
-        private const int BASE_W = 980;
-        private const int BASE_H = 478;
-        private const int ROW_H = 25;
-        private const int ROWS_Y = 92;
-        private const int GROUP_GAP = 10;        // gap between hotkey groups, as in the list above
-        private const int LEFT_KEY_X = 196, LEFT_SWITCH_X = 296, LEFT_LABEL_X = 330;
-        private const int RIGHT_KEY_X = 592, RIGHT_SWITCH_X = 692, RIGHT_LABEL_X = 726;
-        private const int SPEED_ROW = 8;         // index of the game speed toggle
-
-        private float _scale = 1f;
-        private Font _fTitle, _fSub, _fHead, _fRow, _fSmall, _fLink, _fMark;
-
-        private Rectangle _btnCloseRect;
-        private Rectangle _btnMinRect;
-        private Rectangle _btnSoundRect;
-        private Rectangle _btnKeyNumRect;
-        private Rectangle _btnKeyLaptopRect;
-        private Rectangle _btnLangRect;
-        private Rectangle _btnLaunchRect;
-        private Rectangle _btnSpeedDownRect;
-        private Rectangle _btnSpeedUpRect;
-        private Rectangle _speedValueRect;
-        private Rectangle _btnResetAllRect;
-        private Rectangle _coverRect;
-        private Point _mousePos = new Point(-1, -1);
-        private int _hoverId = -1;
-
-        // Theme: dark panel, orange accents, white bold text
-        private readonly Color Bg = Color.FromArgb(33, 33, 33);
-        private readonly Color Orange = Color.FromArgb(255, 140, 0);
-        private readonly Color OrangeHot = Color.FromArgb(255, 178, 80);
-        private readonly Color TextWhite = Color.FromArgb(255, 255, 255);
-        private readonly Color TextGray = Color.FromArgb(200, 200, 200);
-        private readonly Color TextDim = Color.FromArgb(140, 140, 140);
-        private readonly Color LineGray = Color.FromArgb(96, 96, 96);
-        private readonly Color SwitchTrack = Color.FromArgb(78, 78, 78);
-        private readonly Color SwitchKnob = Color.FromArgb(226, 226, 226);
-        private readonly Color GoodGreen = Color.FromArgb(130, 220, 130);
+        private Image _cover, _hero;
 
         public TrainerForm()
         {
-            this.Text = GameTitle + " Plus 17 Trainer";
-            this.FormBorderStyle = FormBorderStyle.None;
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.BackColor = Bg;
-            this.DoubleBuffered = true;
-            this.SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
-            _statusToastColor = TextGray;
-
             try
             {
                 _gameIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
                 if (_gameIcon != null) this.Icon = _gameIcon;
             }
             catch { }
-            _cover = LoadCover();
+            _cover = LoadPicture(new string[] { "trainer_cover.png", "trainer_cover.jpg" },
+                new string[] { "library_capsule.jpg", "library_600x900.jpg" });
+            _hero = LoadPicture(new string[0], new string[] { "library_hero.jpg" });
 
+            SetNote(DefaultNote, Note.Info);
             InitSharedMemory();
             InitCheats();
             // The toggle list did not exist yet when InitSharedMemory ran, so write it now. Without
             // this, toggles left ON by a trainer that was killed stay active in the game while
             // this window shows them as OFF.
             SyncTogglesToMmf();
-            InitControls();
-
-            float dpiScale = 1f;
-            try
-            {
-                using (Graphics g = this.CreateGraphics()) dpiScale = g.DpiX / 96f;
-            }
-            catch { }
-            ApplyScale(dpiScale);
+            InitUi();
 
             _tickTimer = new System.Windows.Forms.Timer();
             _tickTimer.Interval = 45;
@@ -289,27 +233,25 @@ namespace Nonand2PlusTrainer
             _tickTimer.Start();
         }
 
-        // The game's own cover picture, read from this PC: a "trainer_cover" file next to the
-        // trainer if there is one, otherwise the picture Steam keeps for the library view.
-        private static Image LoadCover()
+        // The game's own pictures, read from this PC: a file next to the trainer if there is
+        // one, otherwise the picture Steam keeps for the library view.
+        private static Image LoadPicture(string[] own, string[] steamNames)
         {
             List<string> candidates = new List<string>();
             try
             {
-                string dir = AppDomain.CurrentDomain.BaseDirectory;
-                candidates.Add(Path.Combine(dir, "trainer_cover.png"));
-                candidates.Add(Path.Combine(dir, "trainer_cover.jpg"));
+                foreach (string name in own) candidates.Add(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name));
 
                 string steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
                 if (!string.IsNullOrEmpty(steam))
                 {
                     string cache = Path.Combine(steam.Replace('/', '\\'), @"appcache\librarycache");
-                    candidates.Add(Path.Combine(cache, STEAM_APP_ID + "_library_600x900.jpg"));
                     string appDir = Path.Combine(cache, STEAM_APP_ID);
-                    if (Directory.Exists(appDir))
+                    foreach (string name in steamNames)
                     {
-                        candidates.AddRange(Directory.GetFiles(appDir, "library_capsule.jpg", SearchOption.AllDirectories));
-                        candidates.AddRange(Directory.GetFiles(appDir, "library_600x900.jpg", SearchOption.AllDirectories));
+                        candidates.Add(Path.Combine(cache, STEAM_APP_ID + "_" + name));
+                        if (Directory.Exists(appDir))
+                            candidates.AddRange(Directory.GetFiles(appDir, name, SearchOption.AllDirectories));
                     }
                 }
             }
@@ -343,8 +285,7 @@ namespace Nonand2PlusTrainer
             }
             catch (Exception ex)
             {
-                _statusToast = L.T("共有メモリ初期化エラー: ", "Could not open the shared memory: ") + ex.Message;
-                _statusToastColor = Orange;
+                SetNote(L.T("共有メモリ初期化エラー: ", "Could not open the shared memory: ") + ex.Message, Note.Warn);
             }
         }
 
@@ -409,8 +350,8 @@ namespace Nonand2PlusTrainer
             });
             _toggles.Add(new CheatToggleItem {
                 TitleJa = "ゲーム速度を変更", TitleEn = "Game Speed",
-                InfoJa = "移動・演出・バトルを高速化します。< > で倍率を選べます。",
-                InfoEn = "Speeds up movement, scenes and battles. Choose the multiplier with < >.",
+                InfoJa = "移動・演出・バトルを高速化します。下のスライダーで倍率を選べます。",
+                InfoEn = "Speeds up movement, scenes and battles. Choose the multiplier below.",
                 NumKeyLabel = "Ctrl+Num 7", AltKeyLabel = "Ctrl+7",
                 VkNum = VK_NUMPAD7, NeedCtrlNum = true, VkAlt = '7', NeedCtrlAlt = true, MmfOffset = 12
             });
@@ -419,7 +360,7 @@ namespace Nonand2PlusTrainer
             _actions.Add(new CheatActionItem {
                 TitleJa = "金貨を追加", TitleEn = "Add Gold",
                 InfoJa = "右の数字ぶんの金貨をすぐに加算します。数字は書き換えられます。",
-                InfoEn = "Adds the amount on the right at once. You can edit the number.",
+                InfoEn = "Adds the amount on the right. You can edit it.",
                 NumKeyLabel = "Num 9", AltKeyLabel = "Alt+9",
                 VkNum = VK_NUMPAD9, NeedCtrlNum = false, VkAlt = '9', NeedAltAlt = true,
                 CmdType = 1, DefaultValue = 999999, HasCustomAmount = true
@@ -482,147 +423,7 @@ namespace Nonand2PlusTrainer
             });
         }
 
-        private void InitControls()
-        {
-            // The amount after "金貨を追加": orange digits on the panel, underlined in OnPaint
-            _goldAmountBox = new TextBox();
-            _goldAmountBox.Text = "999999";
-            _goldAmountBox.MaxLength = 10;
-            _goldAmountBox.BackColor = Bg;
-            _goldAmountBox.ForeColor = Orange;
-            _goldAmountBox.BorderStyle = BorderStyle.None;
-            _goldAmountBox.TextAlign = HorizontalAlignment.Center;
-            // Not a tab stop: as the only control it would otherwise take the focus at start,
-            // show its text selected, and block the hotkeys while this window is in front.
-            _goldAmountBox.TabStop = false;
-            this.Controls.Add(_goldAmountBox);
-
-            _tip = new ToolTip();
-            _tip.BackColor = Color.FromArgb(50, 50, 50);
-            _tip.ForeColor = Color.White;
-            _tip.UseAnimation = false;
-            _tip.UseFading = false;
-        }
-
-        protected override void OnShown(EventArgs e)
-        {
-            base.OnShown(e);
-            this.ActiveControl = null;      // start with nothing focused (see InitControls)
-        }
-
-        // ------------------------------------------------------------------ layout
-
-        private int S(int v) { return (int)Math.Round(v * _scale); }
-
-        private Rectangle R(int x, int y, int w, int h) { return new Rectangle(S(x), S(y), S(w), S(h)); }
-
-        private Font MakeFont(float px, FontStyle style)
-        {
-            return new Font(L.En ? "Segoe UI" : "Yu Gothic UI", px * _scale, style, GraphicsUnit.Pixel);
-        }
-
-        private int TextWidth(string text, Font font)
-        {
-            return TextRenderer.MeasureText(text, font, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
-        }
-
-        // Sizes the window for a display scale (1.0 = 96 DPI) and lays everything out again.
-        private void ApplyScale(float scale)
-        {
-            _scale = scale < 0.5f ? 1f : scale;
-
-            Font[] old = new Font[] { _fTitle, _fSub, _fHead, _fRow, _fSmall, _fLink, _fMark };
-            _fTitle = MakeFont(19f, FontStyle.Bold);
-            _fSub = MakeFont(15f, FontStyle.Bold);
-            _fHead = MakeFont(16f, FontStyle.Bold);
-            _fRow = MakeFont(14f, FontStyle.Bold);
-            _fSmall = MakeFont(12f, FontStyle.Regular);
-            _fLink = MakeFont(12f, FontStyle.Underline);
-            _fMark = MakeFont(10f, FontStyle.Bold);
-            foreach (Font f in old) if (f != null) f.Dispose();
-
-            this.ClientSize = new Size(S(BASE_W), S(BASE_H));
-            if (_goldAmountBox != null) _goldAmountBox.Font = _fRow;
-            ComputeLayoutRects();
-            this.Invalidate();
-        }
-
-        private void ComputeLayoutRects()
-        {
-            int w = ClientSize.Width;
-
-            // top right: [English / 日本語] [o テンキー] [o ノートPC] [o 効果音] [_] [X]
-            _btnCloseRect = new Rectangle(w - S(32), S(19), S(18), S(18));
-            _btnMinRect = new Rectangle(_btnCloseRect.X - S(27), S(19), S(18), S(18));
-            int radioPad = S(10) + S(7);          // dot + gap before the text
-            int rx = _btnMinRect.X - S(20);
-            _btnSoundRect = RadioRect(ref rx, L.T("効果音", "Sound"), radioPad);
-            _btnKeyLaptopRect = RadioRect(ref rx, L.T("ノートPC", "Laptop"), radioPad);
-            _btnKeyNumRect = RadioRect(ref rx, L.T("テンキー", "Numpad"), radioPad);
-            int langW = TextWidth(OtherLanguage, _fLink) + S(4);
-            _btnLangRect = new Rectangle(rx - S(4) - langW, S(19), langW, S(19));
-
-            _coverRect = R(10, 62, 172, 230);
-
-            // left panel links
-            _btnLaunchRect = new Rectangle(S(10), S(404), TextWidth(L.T("ゲームを起動 (▶)", "Start the game (▶)"), _fLink) + S(4), S(17));
-            _btnResetAllRect = new Rectangle(S(10), S(423), TextWidth(L.T("すべてのスイッチを OFF", "Turn all switches OFF"), _fLink) + S(4), S(17));
-
-            for (int i = 0; i < _toggles.Count; i++)
-            {
-                int y = ROWS_Y + i * ROW_H + (i >= SPEED_ROW ? GROUP_GAP : 0);
-                LayoutRow(_toggles[i], LEFT_KEY_X, LEFT_SWITCH_X, LEFT_LABEL_X, y);
-            }
-            for (int i = 0; i < _actions.Count; i++)
-            {
-                int y = ROWS_Y + i * ROW_H + (i >= 2 ? GROUP_GAP : 0);
-                LayoutRow(_actions[i], RIGHT_KEY_X, RIGHT_SWITCH_X, RIGHT_LABEL_X, y);
-            }
-
-            // game speed:  name  <  2.5  >  (!)
-            CheatRow speed = _toggles[SPEED_ROW];
-            int sx = speed.LabelRect.Right + S(8);
-            _btnSpeedDownRect = new Rectangle(sx, speed.LabelRect.Y, S(14), speed.LabelRect.Height);
-            _speedValueRect = new Rectangle(_btnSpeedDownRect.Right, speed.LabelRect.Y, S(44), speed.LabelRect.Height);
-            _btnSpeedUpRect = new Rectangle(_speedValueRect.Right, speed.LabelRect.Y, S(14), speed.LabelRect.Height);
-            speed.InfoRect = InfoRectAt(_btnSpeedUpRect.Right + S(6), speed.LabelRect);
-
-            // gold:  name  999999  (!)
-            CheatRow gold = _actions[0];
-            if (_goldAmountBox != null)
-            {
-                int boxH = _goldAmountBox.PreferredHeight;
-                _goldAmountBox.Bounds = new Rectangle(gold.LabelRect.Right + S(8),
-                    gold.LabelRect.Y + (gold.LabelRect.Height - boxH) / 2, S(76), boxH);
-                gold.InfoRect = InfoRectAt(_goldAmountBox.Right + S(8), gold.LabelRect);
-            }
-        }
-
-        private Rectangle RadioRect(ref int right, string text, int radioPad)
-        {
-            int width = radioPad + TextWidth(text, _fHead);
-            Rectangle r = new Rectangle(right - width, S(16), width, S(24));
-            right = r.X - S(16);
-            return r;
-        }
-
-        private void LayoutRow(CheatRow row, int keyX, int switchX, int labelX, int y)
-        {
-            int labelW = TextWidth(row.Title, _fRow);
-            row.KeyRect = R(keyX, y, switchX - keyX - 4, ROW_H);
-            row.SwitchRect = new Rectangle(S(switchX), S(y) + (S(ROW_H) - S(14)) / 2, S(27), S(14));
-            row.LabelRect = new Rectangle(S(labelX), S(y), labelW, S(ROW_H));
-            row.RowRect = Rectangle.FromLTRB(S(keyX), S(y), row.LabelRect.Right, S(y + ROW_H));
-            row.InfoRect = InfoRectAt(row.LabelRect.Right + S(6), row.LabelRect);
-        }
-
-        private Rectangle InfoRectAt(int x, Rectangle line)
-        {
-            int d = S(13);
-            return new Rectangle(x, line.Y + (line.Height - d) / 2, d, d);
-        }
-
-        // ------------------------------------------------------------------ logic (unchanged)
+        // ------------------------------------------------------------------ logic
 
         private void SyncTogglesToMmf()
         {
@@ -659,12 +460,6 @@ namespace Nonand2PlusTrainer
             });
         }
 
-        private void SetNote(string text, Color color)
-        {
-            _statusToast = text;
-            _statusToastColor = color;
-        }
-
         private void ToggleCheat(CheatToggleItem item)
         {
             item.IsOn = !item.IsOn;
@@ -678,7 +473,7 @@ namespace Nonand2PlusTrainer
 
             PlayFeedbackSound(item.IsOn);
             SetNote(string.Format(L.T("[{0}] を {1} にしました", "[{0}] turned {1}"), item.Title, item.IsOn ? "ON" : "OFF"),
-                item.IsOn ? Orange : TextGray);
+                item.IsOn ? Note.Good : Note.Info);
             this.Invalidate();
         }
 
@@ -710,7 +505,7 @@ namespace Nonand2PlusTrainer
             {
                 if (!string.IsNullOrEmpty(label))
                 {
-                    SetNote(string.Format(L.T("予約がいっぱいです（{0}件）。ゲームを起動して反映させてください", "The queue is full ({0}). Start the game so that it can be applied."), waiting), Orange);
+                    SetNote(string.Format(L.T("予約がいっぱいです（{0}件）。ゲームを起動して反映させてください", "The queue is full ({0}). Start the game so that it can be applied."), waiting), Note.Warn);
                 }
                 return;
             }
@@ -727,11 +522,11 @@ namespace Nonand2PlusTrainer
             {
                 if (_bridgeConnected)
                 {
-                    SetNote(string.Format(L.T("[{0}] を実行しました", "[{0}] done"), label), GoodGreen);
+                    SetNote(string.Format(L.T("[{0}] を実行しました", "[{0}] done"), label), Note.Good);
                 }
                 else
                 {
-                    SetNote(string.Format(L.T("[{0}] を予約しました（予約 {1}件・セーブデータ読み込み後に自動反映）", "[{0}] queued ({1} waiting, applied automatically after a save is loaded)"), label, waiting + 1), Orange);
+                    SetNote(string.Format(L.T("[{0}] を予約しました（予約 {1}件・セーブデータ読み込み後に自動反映）", "[{0}] queued ({1} waiting, applied automatically after a save is loaded)"), label, waiting + 1), Note.Info);
                 }
             }
         }
@@ -759,6 +554,13 @@ namespace Nonand2PlusTrainer
             return pid == _ownPid || (_gamePid != 0 && pid == (uint)_gamePid);
         }
 
+        private bool IsTrainerInFront()
+        {
+            uint pid;
+            GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+            return pid == _ownPid;
+        }
+
         private bool HotkeyMatches(CheatRow row, int vk, bool ctrl, bool alt)
         {
             if (!_laptopKeyMode) return row.VkNum == vk && row.NeedCtrlNum == ctrl && !alt;
@@ -771,6 +573,8 @@ namespace Nonand2PlusTrainer
             if (_goldAmountBox != null && _goldAmountBox.Focused) return;
 
             bool inFront = IsGameOrTrainerInFront();
+            if (_raised && !inFront) LowerWindow();
+            if (IsKeyJustPressed(VK_INSERT) && inFront) ToggleWindow(!IsTrainerInFront());
 
             bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
             bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
@@ -819,7 +623,7 @@ namespace Nonand2PlusTrainer
             {
                 if (nowUtc < a.FlashUntil) { flashing = true; break; }
             }
-            if (_flashShown && !flashing) this.Invalidate();
+            if (StepAnimations() || (_flashShown && !flashing)) this.Invalidate();
             _flashShown = flashing;
 
             _procCheckCounter++;
@@ -863,11 +667,11 @@ namespace Nonand2PlusTrainer
 
                     if (connected && _liveReserved > 0 && reserved == 0)
                     {
-                        SetNote(string.Format(L.T("予約していた {0}件 をゲームに反映しました", "Queued actions applied to the game: {0}"), _liveReserved), GoodGreen);
+                        SetNote(string.Format(L.T("予約していた {0}件 をゲームに反映しました", "Queued actions applied to the game: {0}"), _liveReserved), Note.Good);
                     }
                     else if (connected && _liveReserved > 0 && reserved < 0)
                     {
-                        SetNote(string.Format(L.T("予約していた {0}件 は反映できませんでした。ゲーム内でもう一度押してください", "Queued actions that could not be applied: {0}. Press them again in the game."), _liveReserved), Orange);
+                        SetNote(string.Format(L.T("予約していた {0}件 は反映できませんでした。ゲーム内でもう一度押してください", "Queued actions that could not be applied: {0}. Press them again in the game."), _liveReserved), Note.Warn);
                     }
 
                     if (connected != _bridgeConnected || g != _liveGold || c != _liveCrystal ||
@@ -914,73 +718,21 @@ namespace Nonand2PlusTrainer
                 {
                     Process.Start("steam://rungameid/" + STEAM_APP_ID);
                 }
-                SetNote(L.T("ゲーム (" + GAME_EXE + ") を起動しています...", "Starting the game (" + GAME_EXE + ")..."), Orange);
+                SetNote(L.T("ゲーム (" + GAME_EXE + ") を起動しています...", "Starting the game (" + GAME_EXE + ")..."), Note.Info);
             }
             catch (Exception ex)
             {
-                SetNote(L.T("起動できませんでした。Steamからゲームを起動してください: ", "Could not start the game. Please start it from Steam: ") + ex.Message, Orange);
+                SetNote(L.T("起動できませんでした。Steamからゲームを起動してください: ", "Could not start the game. Please start it from Steam: ") + ex.Message, Note.Warn);
             }
             this.Invalidate();
         }
 
-        // ------------------------------------------------------------------ mouse
-
-        // What the mouse is over: -1 nothing, 1..10 header/panel controls, 100+ toggle rows, 200+ action rows
-        private int HitTest(Point p)
+        private void ResetToggles()
         {
-            if (_btnCloseRect.Contains(p)) return 1;
-            if (_btnMinRect.Contains(p)) return 2;
-            if (_btnSoundRect.Contains(p)) return 3;
-            if (_btnKeyNumRect.Contains(p)) return 4;
-            if (_btnKeyLaptopRect.Contains(p)) return 5;
-            if (!_processRunning && _btnLaunchRect.Contains(p)) return 6;
-            if (_btnResetAllRect.Contains(p)) return 7;
-            if (_btnSpeedDownRect.Contains(p)) return 8;
-            if (_btnSpeedUpRect.Contains(p)) return 9;
-            if (_btnLangRect.Contains(p)) return 10;
-            for (int i = 0; i < _toggles.Count; i++) if (_toggles[i].RowRect.Contains(p)) return 100 + i;
-            for (int i = 0; i < _actions.Count; i++) if (_actions[i].RowRect.Contains(p)) return 200 + i;
-            return -1;
-        }
-
-        private CheatRow InfoMarkAt(Point p)
-        {
-            foreach (var t in _toggles) if (t.InfoRect.Contains(p)) return t;
-            foreach (var a in _actions) if (a.InfoRect.Contains(p)) return a;
-            return null;
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            base.OnMouseMove(e);
-            _mousePos = e.Location;
-
-            int hit = HitTest(e.Location);
-            this.Cursor = hit >= 0 ? Cursors.Hand : Cursors.Default;
-            if (hit != _hoverId)
-            {
-                _hoverId = hit;
-                this.Invalidate();
-            }
-
-            CheatRow mark = InfoMarkAt(e.Location);
-            if (mark != _tipRow)
-            {
-                _tipRow = mark;
-                if (mark == null) _tip.Hide(this);
-                else _tip.Show(mark.Info, this, mark.InfoRect.Right + S(6), mark.InfoRect.Bottom + S(4), 8000);
-            }
-        }
-
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            base.OnMouseLeave(e);
-            _mousePos = new Point(-1, -1);
-            if (_hoverId != -1)
-            {
-                _hoverId = -1;
-                this.Invalidate();
-            }
+            foreach (var t in _toggles) t.IsOn = false;
+            SyncTogglesToMmf();
+            PlayFeedbackSound(false);
+            SetNote(L.T("すべてのスイッチを OFF にしました", "All switches turned OFF"), Note.Info);
         }
 
         private void SetSpeedIndex(int idx)
@@ -988,22 +740,7 @@ namespace Nonand2PlusTrainer
             if (idx < 0 || idx >= _speedOptions.Length) return;
             _speedIdx = idx;
             SyncTogglesToMmf();
-            SetNote(string.Format(L.T("ゲーム速度の倍率を {0:0.0} 倍にしました", "Game speed multiplier set to x{0:0.0}"), _speedOptions[_speedIdx]), Orange);
-            this.Invalidate();
-        }
-
-        // The link shows the language it switches to, in that language
-        private static string OtherLanguage { get { return L.En ? "日本語" : "English"; } }
-
-        private void SwitchLanguage()
-        {
-            L.En = !L.En;
-            L.Save();
-            this.Text = GameTitle + " Plus 17 Trainer";
-            _tipRow = null;
-            _tip.Hide(this);
-            SetNote(DefaultNote, TextGray);
-            ApplyScale(_scale);     // other font and text widths: lay everything out again
+            SetNote(string.Format(L.T("ゲーム速度の倍率を {0:0.0} 倍にしました", "Game speed multiplier set to x{0:0.0}"), _speedOptions[_speedIdx]), Note.Info);
         }
 
         private void SetKeyMode(bool laptop)
@@ -1011,74 +748,7 @@ namespace Nonand2PlusTrainer
             if (_laptopKeyMode == laptop) return;
             _laptopKeyMode = laptop;
             SetNote(laptop ? L.T("ホットキーを ノートPC用（Alt+数字 / Ctrl+数字）に切り替えました", "Hotkeys switched to laptop mode (Alt+digit / Ctrl+digit)")
-                           : L.T("ホットキーを テンキー（Num）に切り替えました", "Hotkeys switched to the numpad (Num)"), Orange);
-            this.Invalidate();
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            base.OnMouseDown(e);
-            if (e.Button != MouseButtons.Left) return;
-
-            if (_goldAmountBox != null && _goldAmountBox.Focused && !_goldAmountBox.Bounds.Contains(e.Location))
-            {
-                this.ActiveControl = null;
-            }
-
-            int hit = HitTest(e.Location);
-            switch (hit)
-            {
-                case 1:
-                    this.Close();
-                    return;
-                case 2:
-                    this.WindowState = FormWindowState.Minimized;
-                    return;
-                case 3:
-                    _soundEnabled = !_soundEnabled;
-                    if (_soundEnabled) PlayFeedbackSound(true);
-                    this.Invalidate();
-                    return;
-                case 4:
-                    SetKeyMode(false);
-                    return;
-                case 5:
-                    SetKeyMode(true);
-                    return;
-                case 6:
-                    LaunchGame();
-                    return;
-                case 7:
-                    foreach (var t in _toggles) t.IsOn = false;
-                    SyncTogglesToMmf();
-                    PlayFeedbackSound(false);
-                    SetNote(L.T("すべてのスイッチを OFF にしました", "All switches turned OFF"), TextGray);
-                    this.Invalidate();
-                    return;
-                case 8:
-                    SetSpeedIndex(_speedIdx - 1);
-                    return;
-                case 9:
-                    SetSpeedIndex(_speedIdx + 1);
-                    return;
-                case 10:
-                    SwitchLanguage();
-                    return;
-            }
-            if (hit >= 200)
-            {
-                TriggerAction(_actions[hit - 200]);
-                return;
-            }
-            if (hit >= 100)
-            {
-                ToggleCheat(_toggles[hit - 100]);
-                return;
-            }
-
-            // Anywhere else drags the window
-            ReleaseCapture();
-            SendMessage(this.Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0);
+                           : L.T("ホットキーを テンキー（Num）に切り替えました", "Hotkeys switched to the numpad (Num)"), Note.Info);
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1097,248 +767,6 @@ namespace Nonand2PlusTrainer
             }
             catch { }
             base.OnFormClosing(e);
-        }
-
-        // ------------------------------------------------------------------ painting
-
-        private const TextFormatFlags LeftMid = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
-                                                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
-        private const TextFormatFlags CenterMid = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-                                                  TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
-
-        private static GraphicsPath Pill(Rectangle r)
-        {
-            int d = r.Height;
-            GraphicsPath gp = new GraphicsPath();
-            gp.AddArc(r.X, r.Y, d, d, 90, 180);
-            gp.AddArc(r.Right - d, r.Y, d, d, 270, 180);
-            gp.CloseFigure();
-            return gp;
-        }
-
-        // Round knob on a short track: knob left = off, knob right on an orange track = on
-        private void DrawSwitch(Graphics g, Rectangle r, bool on)
-        {
-            int inset = Math.Max(1, S(2));
-            Rectangle track = new Rectangle(r.X + inset, r.Y + inset, r.Width - inset * 2, r.Height - inset * 2);
-            using (GraphicsPath gp = Pill(track))
-            using (SolidBrush br = new SolidBrush(on ? Orange : SwitchTrack))
-                g.FillPath(br, gp);
-            int d = r.Height;
-            int kx = on ? r.Right - d : r.X;
-            using (SolidBrush kb = new SolidBrush(on ? Color.White : SwitchKnob))
-                g.FillEllipse(kb, kx, r.Y, d, d);
-        }
-
-        // Option in the title bar: white dot = off, orange ring and orange text = selected
-        private void DrawRadio(Graphics g, Rectangle r, string text, bool selected, bool hover)
-        {
-            int d = S(10);
-            int cy = r.Y + (r.Height - d) / 2 + 1;
-            Color c = selected ? Orange : (hover ? OrangeHot : TextWhite);
-            if (selected)
-            {
-                using (Pen p = new Pen(Orange, Math.Max(1.5f, 2f * _scale)))
-                    g.DrawEllipse(p, r.X + 1, cy + 1, d - 2, d - 2);
-            }
-            else
-            {
-                using (SolidBrush b = new SolidBrush(c))
-                    g.FillEllipse(b, r.X, cy, d, d);
-            }
-            Rectangle tr = new Rectangle(r.X + d + S(7), r.Y, r.Width - d - S(7), r.Height);
-            TextRenderer.DrawText(g, text, _fHead, tr, c, LeftMid);
-        }
-
-        private void DrawInfoMark(Graphics g, Rectangle r)
-        {
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 170, 170)))
-                g.FillEllipse(b, r);
-            TextRenderer.DrawText(g, "!", _fMark, new Rectangle(r.X, r.Y, r.Width + 1, r.Height), Bg, CenterMid);
-        }
-
-        private void DrawRow(Graphics g, CheatRow row, bool on, bool hover)
-        {
-            string key = _laptopKeyMode ? row.AltKeyLabel : row.NumKeyLabel;
-            TextRenderer.DrawText(g, key, _fRow, row.KeyRect, TextWhite, LeftMid);
-            DrawSwitch(g, row.SwitchRect, on);
-            TextRenderer.DrawText(g, row.Title, _fRow, row.LabelRect, hover ? OrangeHot : TextWhite, LeftMid);
-            DrawInfoMark(g, row.InfoRect);
-        }
-
-        private void DrawCover(Graphics g, Rectangle r)
-        {
-            if (_cover != null)
-            {
-                // fill the frame, cropping the picture around its centre
-                float scale = Math.Max((float)r.Width / _cover.Width, (float)r.Height / _cover.Height);
-                float sw = r.Width / scale, sh = r.Height / scale;
-                RectangleF srcRect = new RectangleF((_cover.Width - sw) / 2f, (_cover.Height - sh) / 2f, sw, sh);
-                InterpolationMode old = g.InterpolationMode;
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(_cover, r, srcRect, GraphicsUnit.Pixel);
-                g.InterpolationMode = old;
-                return;
-            }
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(24, 24, 24)))
-                g.FillRectangle(b, r);
-            using (Pen p = new Pen(LineGray, 1f))
-                g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
-            if (_gameIcon != null)
-            {
-                int d = S(64);
-                g.DrawIcon(_gameIcon, new Rectangle(r.X + (r.Width - d) / 2, r.Y + (r.Height - d) / 2 - S(14), d, d));
-            }
-            TextRenderer.DrawText(g, GameTitle, _fSmall, new Rectangle(r.X + S(6), r.Bottom - S(64), r.Width - S(12), S(50)),
-                TextGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
-        }
-
-        private void DrawLeftPanel(Graphics g)
-        {
-            DrawCover(g, _coverRect);
-
-            int x = S(10);
-            int wd = S(178);
-            TextRenderer.DrawText(g, L.T("ゲームプロセス名:", "Game process name:"), _fSmall, new Rectangle(x, S(302), wd, S(16)), TextGray, LeftMid);
-            TextRenderer.DrawText(g, GAME_EXE, _fSmall, new Rectangle(x, S(317), wd, S(16)), TextGray, LeftMid);
-
-            string pid = _processRunning ? _gamePid.ToString() : L.T("未検出", "not found");
-            TextRenderer.DrawText(g, L.T("プロセスID: ", "Process ID: ") + pid, _fSmall, new Rectangle(x, S(341), wd, S(16)), TextGray, LeftMid);
-
-            string state;
-            Color stateColor;
-            if (_bridgeConnected)
-            {
-                state = L.T("接続済み", "Connected") + (_liveInCombat ? L.T("（戦闘中）", " (battle)") : "") +
-                        (_liveReserved > 0 ? string.Format(L.T(" 予約 {0}件", ", {0} queued"), _liveReserved) : "");
-                stateColor = GoodGreen;
-            }
-            else if (_processRunning)
-            {
-                state = L.T("検出（ゲーム再起動で有効）", "Found (restart the game)");
-                stateColor = Orange;
-            }
-            else
-            {
-                state = L.T("ゲームの起動待ち", "Waiting for the game");
-                stateColor = Orange;
-            }
-            TextRenderer.DrawText(g, L.T("状態:", "Status:"), _fSmall, new Rectangle(x, S(365), wd, S(16)), TextGray, LeftMid);
-            TextRenderer.DrawText(g, state, _fSmall, new Rectangle(x, S(380), wd, S(16)), stateColor, LeftMid);
-
-            if (!_processRunning)
-            {
-                TextRenderer.DrawText(g, L.T("ゲームを起動 (▶)", "Start the game (▶)"), _fLink, _btnLaunchRect, _hoverId == 6 ? OrangeHot : TextGray, LeftMid);
-            }
-            TextRenderer.DrawText(g, L.T("すべてのスイッチを OFF", "Turn all switches OFF"), _fLink, _btnResetAllRect, _hoverId == 7 ? OrangeHot : TextGray, LeftMid);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-
-            int w = ClientSize.Width;
-            int h = ClientSize.Height;
-
-            // ---- title block (centred over the left part) and the options at the top right
-            Rectangle titleArea = new Rectangle(0, S(6), S(390), S(26));
-            // the English name is too long for one line, so its second half moves down
-            TextRenderer.DrawText(g, L.T(GameTitle, "The NOexistenceN of Morphean Paradox"), _fTitle, titleArea, Orange, CenterMid);
-            TextRenderer.DrawText(g, L.T("v1.0+ Plus 17 Trainer", "The Forest of Silver Shallots - Plus 17 Trainer"), _fSub, new Rectangle(0, S(31), S(390), S(20)), TextWhite, CenterMid);
-
-            TextRenderer.DrawText(g, OtherLanguage, _fLink, _btnLangRect, _hoverId == 10 ? OrangeHot : TextGray, LeftMid);
-            DrawRadio(g, _btnKeyNumRect, L.T("テンキー", "Numpad"), !_laptopKeyMode, _hoverId == 4);
-            DrawRadio(g, _btnKeyLaptopRect, L.T("ノートPC", "Laptop"), _laptopKeyMode, _hoverId == 5);
-            DrawRadio(g, _btnSoundRect, L.T("効果音", "Sound"), _soundEnabled, _hoverId == 3);
-
-            float penW = Math.Max(1.5f, 2f * _scale);
-            using (Pen op = new Pen(_hoverId == 2 ? OrangeHot : Orange, penW))
-            {
-                g.DrawRectangle(op, _btnMinRect.X, _btnMinRect.Y, _btnMinRect.Width - 1, _btnMinRect.Height - 1);
-                int by = _btnMinRect.Bottom - S(5);
-                g.DrawLine(op, _btnMinRect.X + S(4), by, _btnMinRect.Right - S(5), by);
-            }
-            using (Pen op = new Pen(_hoverId == 1 ? OrangeHot : Orange, penW))
-            {
-                g.DrawRectangle(op, _btnCloseRect.X, _btnCloseRect.Y, _btnCloseRect.Width - 1, _btnCloseRect.Height - 1);
-                int m = S(4);
-                g.DrawLine(op, _btnCloseRect.X + m, _btnCloseRect.Y + m, _btnCloseRect.Right - m - 1, _btnCloseRect.Bottom - m - 1);
-                g.DrawLine(op, _btnCloseRect.Right - m - 1, _btnCloseRect.Y + m, _btnCloseRect.X + m, _btnCloseRect.Bottom - m - 1);
-            }
-
-            DrawLeftPanel(g);
-
-            // ---- column headings with a rule under them
-            TextRenderer.DrawText(g, L.T("ホットキー", "Hotkeys"), _fHead, R(LEFT_KEY_X, 60, 110, 24), TextWhite, LeftMid);
-            TextRenderer.DrawText(g, L.T("オプション", "Options"), _fHead, R(LEFT_LABEL_X, 60, 160, 24), TextWhite, LeftMid);
-            using (Pen lp = new Pen(LineGray, 1f))
-                g.DrawLine(lp, S(192), S(86), w - S(10), S(86));
-
-            // ---- left column: switches
-            for (int i = 0; i < _toggles.Count; i++)
-            {
-                DrawRow(g, _toggles[i], _toggles[i].IsOn, _hoverId == 100 + i);
-            }
-            Color arrowDown = _speedIdx > 0 ? (_hoverId == 8 ? OrangeHot : Orange) : TextDim;
-            Color arrowUp = _speedIdx < _speedOptions.Length - 1 ? (_hoverId == 9 ? OrangeHot : Orange) : TextDim;
-            TextRenderer.DrawText(g, "<", _fRow, _btnSpeedDownRect, arrowDown, CenterMid);
-            TextRenderer.DrawText(g, string.Format("{0:0.0}", _speedOptions[_speedIdx]), _fRow, _speedValueRect, Orange, CenterMid);
-            TextRenderer.DrawText(g, ">", _fRow, _btnSpeedUpRect, arrowUp, CenterMid);
-            using (Pen up = new Pen(Orange, 1f))
-            {
-                int uy = _speedValueRect.Y + _speedValueRect.Height - S(4);
-                g.DrawLine(up, _speedValueRect.X + S(2), uy, _speedValueRect.Right - S(2), uy);
-            }
-
-            // ---- right column: one-shot options (the switch flicks on for a moment)
-            DateTime now = DateTime.UtcNow;
-            for (int i = 0; i < _actions.Count; i++)
-            {
-                DrawRow(g, _actions[i], now < _actions[i].FlashUntil, _hoverId == 200 + i);
-            }
-            if (_goldAmountBox != null)
-            {
-                using (Pen up = new Pen(Orange, 1f))
-                {
-                    int uy = _goldAmountBox.Bottom + 1;
-                    g.DrawLine(up, _goldAmountBox.Left, uy, _goldAmountBox.Right, uy);
-                }
-            }
-
-            // ---- live values from the game
-            int statY = ROWS_Y + _actions.Count * ROW_H + GROUP_GAP + 14;
-            TextRenderer.DrawText(g, L.T("現在のステータス", "Current Status"), _fHead, R(RIGHT_KEY_X, statY, 300, 24), Orange, LeftMid);
-            if (_bridgeConnected)
-            {
-                // the English words are longer, so they get one more line
-                string[] lines = L.En
-                    ? new string[] {
-                        string.Format("Gold {0:N0}      Reputation {1:N0}", _liveGold, _liveReputation),
-                        string.Format("Black Crystal {0:N0}", _liveCrystal),
-                        string.Format("Personal Stamina {0} / {1}      Team Stamina {2}", _liveEnergy, _liveMaxEnergy, _liveTeamEnergy) }
-                    : new string[] {
-                        string.Format("金貨 {0:N0}　　黒晶 {1:N0}　　名声 {2:N0}", _liveGold, _liveCrystal, _liveReputation),
-                        string.Format("行動体力 {0} / {1}　　探索体力 {2}", _liveEnergy, _liveMaxEnergy, _liveTeamEnergy) };
-                for (int i = 0; i < lines.Length; i++)
-                    TextRenderer.DrawText(g, lines[i], _fRow, R(RIGHT_KEY_X, statY + 28 + i * ROW_H, 378, ROW_H), TextWhite, LeftMid);
-            }
-            else
-            {
-                TextRenderer.DrawText(g, L.T("ゲームに接続すると 金貨・黒晶・名声・体力 を表示します。", "Your gold, crystals, reputation and stamina appear here."), _fSmall,
-                    R(RIGHT_KEY_X, statY + 28, 378, ROW_H), TextDim, LeftMid);
-            }
-
-            // ---- notes line at the bottom
-            using (Pen lp = new Pen(LineGray, 1f))
-                g.DrawLine(lp, S(192), h - S(36), w - S(10), h - S(36));
-            TextRenderer.DrawText(g, L.T("メモ: ", "Note: ") + _statusToast, _fSmall, new Rectangle(S(192), h - S(34), w - S(202), S(30)),
-                _statusToastColor, CenterMid | TextFormatFlags.EndEllipsis);
-
-            using (Pen borderPen = new Pen(Color.FromArgb(70, 70, 70), 1f))
-                g.DrawRectangle(borderPen, 0, 0, w - 1, h - 1);
         }
     }
 }

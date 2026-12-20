@@ -20,7 +20,7 @@ $guiArgs = @('/nologo', '/optimize', '/platform:x64', '/target:winexe',
   "/out:$out\nonand2_Trainer.exe")
 $icon = Join-Path $src 'trainer_icon.ico'          # optional: put your own icon here
 if (Test-Path $icon) { $guiArgs += "/win32icon:$icon" }
-& $csc $guiArgs "$src\Nonand2TrainerGui.cs"
+& $csc $guiArgs "$src\Nonand2TrainerGui.cs" "$src\Nonand2TrainerUi.cs"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host '2. Compiling Nonand2TrainerBridge.dll...'

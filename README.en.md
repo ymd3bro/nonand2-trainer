@@ -51,13 +51,14 @@ Enabled = false
 ## Usage
 
 1. Start `nonand2_Trainer.exe`, either before or after starting the game.
-2. When "Status" on the left shows "Connected", your current Gold, Black Crystal, Reputation and stamina are shown and every function is available.
-3. Click a row, or press its hotkey during the game.
+2. When the badge at the top shows "Connected", your current Gold, Black Crystal, Reputation and stamina are shown and every function is available.
+3. Choose a tab on the left (Combat / Exploration / Growth) and click an item, or press its hotkey during the game.
 
-- **Language:** click **"English" / "日本語"** at the top of the window. Your choice is saved in `nonand2_Trainer.lang` next to the exe.
+- **Language:** choose **"日本語" / "English"** on the "Settings" tab. Your choice, the window opacity and the accent color are saved in `nonand2_Trainer.lang` next to the exe.
   Until you choose, the window is in Japanese if the Windows region or display language is Japanese, and in English otherwise.
 - Hotkeys only work while the game or the trainer window is in front.
-- If your PC has no numpad, choose "Laptop" at the top right to use `Alt+digit` / `Ctrl+digit` instead.
+- **Insert** shows the trainer over the game or minimizes it (1.2.0). It cannot appear over a game in exclusive full screen.
+- If your PC has no numpad, choose "Laptop" on the "Settings" tab to use `Alt+digit` / `Ctrl+digit` instead.
 - Instant actions pressed before the game is running (or before a save is loaded) are queued and applied automatically after you load a save.
 - Closing the trainer turns every switch OFF.
 
@@ -92,9 +93,11 @@ Enabled = false
 
 ## About the window
 
-- The cover picture on the left is loaded at startup from the copy that Steam keeps on your PC for the library view
-  (neither this repository nor the exe contains the picture). If it is not found, only a frame and the game name are shown.
-  To use your own picture, put `trainer_cover.png` (or `.jpg`) in the same folder as the exe.
+- The pictures at the top and on the left are loaded at startup from the copies that Steam keeps on your PC for the library view
+  (neither this repository nor the exe contains them). If they are not found, the window is shown without them.
+  To use your own picture on the left, put `trainer_cover.png` (or `.jpg`) in the same folder as the exe.
+- The "∧" button at the top right folds the window up to its title row.
+- The number next to a tab is how many of its switches are ON.
 - The whole window scales with your Windows display scale (100%, 150% and so on).
 
 ## Notes
@@ -120,6 +123,7 @@ To give the exe an icon, put `trainer_icon.ico` in the same folder before buildi
 
 ## Changelog
 
+- **1.2.0** … New window design (tabs, live values, log, opacity, accent color, Insert key). The 17 functions and the plugin (DLL) are the same as in 1.1.0.
 - **1.1.0** … The trainer window can be switched to English. The functions and the plugin (DLL) are the same as in 1.0.0.
 - **1.0.0** … First public release.
 
