@@ -15,7 +15,7 @@ namespace Nonand2PlusTrainer
 {
     static class Program
     {
-        public const string VERSION = "1.1.0";
+        public const string VERSION = "1.1.1";
 
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
@@ -191,6 +191,7 @@ namespace Nonand2PlusTrainer
 
         private bool _processRunning = false;
         private bool _bridgeConnected = false;
+        private bool _pluginMissing = false;    // the running game has no Nonand2TrainerBridge.dll
         private int _gamePid = 0;
         private int _liveGold = 0;
         private int _liveCrystal = 0;
@@ -479,6 +480,16 @@ namespace Nonand2PlusTrainer
 
         private void TriggerAction(CheatActionItem item)
         {
+            // Winning is about the battle on the screen: never keep it for later
+            if (item.CmdType == 8 && !(_bridgeConnected && _liveInCombat))
+            {
+                SetNote(_pluginMissing ? PluginMissingNote :
+                        _bridgeConnected ? L.T("いまは戦闘中ではありません", "No battle is running")
+                                         : L.T("ゲームに接続していないため、戦闘に勝利できません", "Not connected to the game, so the battle cannot be won"), Note.Warn);
+                PlayFeedbackSound(false);
+                return;
+            }
+
             int val = item.DefaultValue;
             if (item.HasCustomAmount)
             {
@@ -637,6 +648,13 @@ namespace Nonand2PlusTrainer
                     Process[] procs = Process.GetProcessesByName("project_nonmp");
                     bool running = procs != null && procs.Length > 0;
                     int pid = running ? procs[0].Id : 0;
+                    bool missing = running && !_bridgeConnected && IsPluginMissing(procs[0]);
+                    if (missing != _pluginMissing)
+                    {
+                        _pluginMissing = missing;
+                        changed = true;
+                        if (missing) SetNote(PluginMissingNote, Note.Warn);
+                    }
                     if (procs != null) { foreach (var p in procs) p.Dispose(); }
                     if (running != _processRunning || pid != _gamePid)
                     {
@@ -702,6 +720,27 @@ namespace Nonand2PlusTrainer
 
                 if (changed) this.Invalidate();
             }
+        }
+
+        private const string PLUGIN_DLL = "Nonand2TrainerBridge.dll";
+
+        private static string PluginMissingNote
+        {
+            get
+            {
+                return L.T("ゲームに " + PLUGIN_DLL + " が入っていないため、何も反映されません。BepInEx\\plugins に入れてゲームを再起動してください",
+                    "Nothing can be applied: " + PLUGIN_DLL + " is not in the game. Put it into BepInEx\\plugins and restart the game");
+            }
+        }
+
+        private static bool IsPluginMissing(Process game)
+        {
+            try
+            {
+                string plugins = Path.Combine(Path.GetDirectoryName(game.MainModule.FileName), @"BepInEx\plugins");
+                return !Directory.Exists(plugins) || Directory.GetFiles(plugins, PLUGIN_DLL, SearchOption.AllDirectories).Length == 0;
+            }
+            catch { return false; }     // cannot tell, so do not claim it
         }
 
         private void LaunchGame()

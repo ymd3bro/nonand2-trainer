@@ -720,6 +720,7 @@ namespace Nonand2PlusTrainer
                         (_liveReserved > 0 ? string.Format(L.T("・予約 {0}件", ", {0} queued"), _liveReserved) : "");
                 c = Silver;
             }
+            else if (_pluginMissing) { state = L.T("DLLが入っていません", "Plugin DLL missing"); c = Crimson; }
             else if (_processRunning) { state = L.T("要ゲーム再起動", "Restart the game"); c = Crimson; }
             else { state = L.T("ゲームの起動待ち", "Waiting for the game"); c = Soft; }
             int bw = TextWidth(state, _fSmall) + S(30);

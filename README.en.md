@@ -52,6 +52,7 @@ Enabled = false
 
 1. Start `nonand2_Trainer.exe`, either before or after starting the game.
 2. When the badge at the top shows "Connected", your current Gold, Black Crystal, Reputation and stamina are shown and every function is available.
+   If it shows "Plugin DLL missing", do step 2 of the installation and restart the game.
 3. Choose a tab on the left (Combat / Exploration / Growth) and click an item, or press its hotkey during the game.
 
 - **Language:** choose **"日本語" / "English"** on the "Settings" tab. Your choice, the window opacity and the accent color are saved in `nonand2_Trainer.lang` next to the exe.
@@ -124,6 +125,7 @@ The icon of the exe is `trainer_icon.ico` (drawn for this trainer). To use anoth
 
 ## Changelog
 
+- **1.1.1** … Win Battle Instantly now also runs the game's own end of the battle (only during a battle; it is never queued). The trainer says "Plugin DLL missing" if the DLL is not in the game.
 - **1.1.0** … New window design (tabs, live values, log, opacity, accent color, Insert key). What you do in the trainer is applied in the game at once. Replace both the exe and the plugin (DLL).
 - **1.0.0** … First public version (17 functions, window in Japanese and English).
 

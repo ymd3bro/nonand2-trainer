@@ -10,7 +10,7 @@ using HarmonyLib;
 
 namespace Nonand2TrainerBridge
 {
-    [BepInPlugin("com.nonand2.plustrainer.bridge", "Nonand2 Plus 17 Trainer Bridge", "1.1.0")]
+    [BepInPlugin("com.nonand2.plustrainer.bridge", "Nonand2 Plus 17 Trainer Bridge", "1.1.1")]
     public class TrainerBridgePlugin : BasePlugin
     {
         internal static ManualLogSource LoggerInst;
@@ -97,6 +97,9 @@ namespace Nonand2TrainerBridge
         private static MethodInfo _mAddAllAttrVal;
         private static MethodInfo _mRecoverTeamEnergy;
         private static MethodInfo _mGameSuccess;
+        private static MethodInfo _mGameFinish;
+        private static PropertyInfo _pCombatData;
+        private static PropertyInfo _pIsPlaying;
         private static PropertyInfo _pTimeScale;
         private static PropertyInfo _pRunInBackground;
         private static bool _runInBackgroundLogged = false;
@@ -120,7 +123,8 @@ namespace Nonand2TrainerBridge
                     if (seq - ack > CMD_QUEUE_CAPACITY) ack = seq - CMD_QUEUE_CAPACITY;
                     for (int s = ack + 1; s <= seq; s++)
                     {
-                        _reserved.Add(ReadQueuedCommand(s));
+                        int[] cmd = ReadQueuedCommand(s);
+                        if (cmd[0] != 8) _reserved.Add(cmd);    // "win this battle" is only meant for the battle of that moment
                     }
                     _lastProcessedCmdSeq = seq;
                     _acc.Write(76, seq);
@@ -217,6 +221,13 @@ namespace Nonand2TrainerBridge
             if (_tCombatManager != null)
             {
                 _mGameSuccess = AccessTools.Method(_tCombatManager, "GameSuccess");
+                _mGameFinish = AccessTools.Method(_tCombatManager, "GameFinish");
+                _pCombatData = _tCombatManager.GetProperty("dataManager", BindingFlags.Public | BindingFlags.Instance);
+                if (_pCombatData != null)
+                    _pIsPlaying = _pCombatData.PropertyType.GetProperty("IsPlaying", BindingFlags.Public | BindingFlags.Instance);
+                if (TrainerBridgePlugin.LoggerInst != null)
+                    TrainerBridgePlugin.LoggerInst.LogInfo("[PlusTrainer] Instant win available: " +
+                        (_mGameSuccess != null && _mGameFinish != null && _pIsPlaying != null));
             }
             if (_tTime != null)
             {
@@ -503,6 +514,16 @@ namespace Nonand2TrainerBridge
             return null;
         }
 
+        // The battle that is being fought right now, or null. The game clears IsPlaying as soon as
+        // a battle is decided, while the CombatManager object lives on a little longer.
+        private static object GetRunningBattle()
+        {
+            object cbm = GetSingletonInstance(_tCombatManager);
+            if (cbm == null || _pCombatData == null || _pIsPlaying == null) return null;
+            object data = _pCombatData.GetValue(cbm, null);
+            return data != null && Convert.ToBoolean(_pIsPlaying.GetValue(data, null)) ? cbm : null;
+        }
+
         private static void ExecuteCommand(int cmdType, int cmdVal)
         {
             try
@@ -590,9 +611,17 @@ namespace Nonand2TrainerBridge
                     }
                     case 8: // Instant Battle Victory
                     {
-                        object cbm = GetSingletonInstance(_tCombatManager);
-                        if (cbm != null && _mGameSuccess != null)
+                        // The same two calls as the game's own debug key for winning: GameSuccess
+                        // gives the rewards and opens the result, GameFinish takes the battle down.
+                        // Only while a battle runs, so a second press cannot give the rewards twice.
+                        object cbm = GetRunningBattle();
+                        if (cbm != null && _mGameSuccess != null && _mGameFinish != null)
+                        {
                             _mGameSuccess.Invoke(cbm, null);
+                            _mGameFinish.Invoke(cbm, null);
+                        }
+                        if (TrainerBridgePlugin.LoggerInst != null)
+                            TrainerBridgePlugin.LoggerInst.LogInfo("[PlusTrainer] Instant win: " + (cbm != null ? "battle won." : "no battle is running."));
                         break;
                     }
                     case 9: // Refill Stamina & Team Energy
@@ -636,8 +665,7 @@ namespace Nonand2TrainerBridge
                 {
                     _acc.Write(100, ReadIntProp(lm, "TeamEnergy"));
                 }
-                object cbm = GetSingletonInstance(_tCombatManager);
-                _acc.Write(104, (byte)(cbm != null ? 1 : 0));
+                _acc.Write(104, (byte)(GetRunningBattle() != null ? 1 : 0));
             }
             catch { }
         }
