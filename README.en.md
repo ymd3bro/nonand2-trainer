@@ -1,0 +1,106 @@
+# nonand2 Plus 17 Trainer
+
+[日本語](README.md) ｜ **English**
+
+An unofficial single-player cheat trainer for the Steam game *The NOexistenceN of Morphean Paradox : The Forest of Silver Shallots* (不/存在的逐梦者：银葱之森, app ID 3942480).
+
+- `nonand2_Trainer.exe` … the trainer window (works from any folder)
+- `Nonand2TrainerBridge.dll` … the BepInEx plugin that applies the effects inside the game
+
+The two communicate through shared memory.
+
+This is an unofficial tool. It is not affiliated with the developer or publisher of the game.
+
+## Download
+
+Get `nonand2-trainer-*.zip` from [Releases](https://github.com/ymd3bro/nonand2-trainer/releases/latest).
+
+## Installation
+
+You need the Steam version of the game and [BepInEx 6 (IL2CPP / Windows x64)](https://builds.bepinex.dev/projects/bepinex_be).
+Developed with BepInEx 6.0.0-be.793 and Unity 2022.3.62f2.
+
+1. Install BepInEx 6 (IL2CPP) into the game folder, then start the game once and close it.
+2. Put `Nonand2TrainerBridge.dll` into `<game folder>\BepInEx\plugins\`.
+3. Put `nonand2_Trainer.exe` anywhere you like (the game folder is fine too).
+
+To uninstall, delete these two files (and `nonand2_Trainer.lang`, if it exists).
+
+## Usage
+
+1. Start `nonand2_Trainer.exe`, either before or after starting the game.
+2. When "Status" on the left shows "Connected", your current Gold, Black Crystal, Reputation and stamina are shown and every function is available.
+3. Click a row, or press its hotkey during the game.
+
+- **Language:** click **"English" / "日本語"** at the top of the window. Your choice is saved in `nonand2_Trainer.lang` next to the exe.
+  Until you choose, the window is in Japanese if the Windows region or display language is Japanese, and in English otherwise.
+- Hotkeys only work while the game or the trainer window is in front.
+- If your PC has no numpad, choose "Laptop" at the top right to use `Alt+digit` / `Ctrl+digit` instead.
+- Instant actions pressed before the game is running (or before a save is loaded) are queued and applied automatically after you load a save.
+- Closing the trainer turns every switch OFF.
+
+## Functions (17)
+
+### Switches (ON / OFF)
+
+| Numpad | Laptop | Function |
+| --- | --- | --- |
+| Num 1 | Alt+1 | God Mode (your party takes no HP damage or trap damage) |
+| Num 2 | Alt+2 | One-Hit Kill (attacks on enemies deal 9,999,999 damage) |
+| Num 3 | Alt+3 | Infinite SAN (no SAN cost, no SAN damage) |
+| Num 4 | Alt+4 | No Skill Cooldown |
+| Num 5 | Alt+5 | Infinite Team Stamina (exploration) |
+| Num 6 | Alt+6 | Infinite Personal Stamina (daily activities) |
+| Num 7 | Alt+7 | Unlimited Items / Materials (items and talent materials are not used up) |
+| Num 8 | Alt+8 | Cooking: Always Perfect |
+| Ctrl+Num 7 | Ctrl+7 | Game Speed (x1.5 / 2.0 / 2.5 / 3.0 / 4.0) |
+
+### Instant actions
+
+| Numpad | Laptop | Function |
+| --- | --- | --- |
+| Num 9 | Alt+9 | Add Gold (the amount can be edited in the window, 999,999 by default) |
+| Num 0 | Alt+0 | Max Affection (all companions) |
+| Ctrl+Num 1 | Ctrl+1 | Black Crystal +99,999 |
+| Ctrl+Num 2 | Ctrl+2 | Reputation +10,000 |
+| Ctrl+Num 3 | Ctrl+3 | EXP +50,000 (all characters) |
+| Ctrl+Num 4 | Ctrl+4 | Allocatable Points +99 (all characters) |
+| Ctrl+Num 5 | Ctrl+5 | All Attributes +50 (all characters) |
+| Ctrl+Num 6 | Ctrl+6 | Win Battle Instantly |
+
+## About the window
+
+- The cover picture on the left is loaded at startup from the copy that Steam keeps on your PC for the library view
+  (neither this repository nor the exe contains the picture). If it is not found, only a frame and the game name are shown.
+  To use your own picture, put `trainer_cover.png` (or `.jpg`) in the same folder as the exe.
+- The whole window scales with your Windows display scale (100%, 150% and so on).
+
+## Notes
+
+- Some recent fixes have not been tested enough in the running game yet: the crash when using skills that cost SAN,
+  All Attributes +50, and the queue for instant actions.
+- If something goes wrong, please open an [issue](https://github.com/ymd3bro/nonand2-trainer/issues) with the relevant lines of
+  `<game folder>\BepInEx\LogOutput.log` and `ErrorLog.log`.
+- For single-player use only. Use it at your own risk, and back up your save data first.
+- A game update may break the trainer.
+- This repository contains no game files or pictures, and does not include BepInEx.
+
+## Building
+
+The C# compiler that ships with Windows (.NET Framework 4) is enough. No SDK is needed.
+
+```powershell
+.\build.ps1 -GameDir 'D:\SteamLibrary\steamapps\common\nonand2'
+```
+
+Pass a game folder that has BepInEx installed as `-GameDir`. The results are written to `build\`.
+To give the exe an icon, put `trainer_icon.ico` in the same folder before building.
+
+## Changelog
+
+- **1.1.0** … The trainer window can be switched to English. The functions and the plugin (DLL) are the same as in 1.0.0.
+- **1.0.0** … First public release.
+
+## License
+
+[MIT License](https://github.com/ymd3bro/nonand2-trainer/blob/main/LICENSE)

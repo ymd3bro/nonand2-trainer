@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Globalization;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Media;
@@ -23,6 +24,7 @@ namespace Nonand2PlusTrainer
         static void Main()
         {
             try { SetProcessDPIAware(); } catch { }
+            L.Load();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -32,7 +34,7 @@ namespace Nonand2PlusTrainer
                 // A second window would fight the first one over the toggle bytes in shared memory
                 if (!createdNew)
                 {
-                    MessageBox.Show("トレーナーはすでに起動しています。", "Plus 17 Trainer",
+                    MessageBox.Show(L.T("トレーナーはすでに起動しています。", "The trainer is already running."), "Plus 17 Trainer",
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -41,11 +43,47 @@ namespace Nonand2PlusTrainer
         }
     }
 
+    // Display language. The choice is kept in "nonand2_Trainer.lang" next to the exe; without that
+    // file the window is Japanese on a PC with Japanese regional or display settings, else English.
+    public static class L
+    {
+        public static bool En;
+
+        public static string T(string ja, string en) { return En ? en : ja; }
+
+        private static string FilePath
+        {
+            get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "nonand2_Trainer.lang"); }
+        }
+
+        public static void Load()
+        {
+            En = CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "ja" &&
+                 CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "ja";
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                string saved = File.ReadAllText(FilePath).Trim().ToLowerInvariant();
+                if (saved == "en") En = true;
+                else if (saved == "ja") En = false;
+            }
+            catch { }
+        }
+
+        public static void Save()
+        {
+            // A read-only folder only means that the choice is not remembered
+            try { File.WriteAllText(FilePath, En ? "en" : "ja"); } catch { }
+        }
+    }
+
     // One line of the option list: hotkey, switch, name
     public class CheatRow
     {
-        public string Title;
-        public string Info;          // shown as a tooltip on the "!" mark
+        public string TitleJa, TitleEn;
+        public string InfoJa, InfoEn;
+        public string Title { get { return L.T(TitleJa, TitleEn); } }
+        public string Info { get { return L.T(InfoJa, InfoEn); } }   // shown as a tooltip on the "!" mark
         public string NumKeyLabel;
         public string AltKeyLabel;
         public int VkNum;
@@ -115,10 +153,24 @@ namespace Nonand2PlusTrainer
         private const int CMD_QUEUE_CAPACITY = 64;
         private const int OFFSET_RESERVED_COUNT = 108;
 
-        private const string GAME_TITLE = "存在/しない逐夢者：銀葱の森";
+        private static string GameTitle
+        {
+            get
+            {
+                return L.T("存在/しない逐夢者：銀葱の森",
+                    "The NOexistenceN of Morphean Paradox : The Forest of Silver Shallots");
+            }
+        }
         private const string GAME_EXE = "project_nonmp.exe";
         private const string STEAM_APP_ID = "3942480";
-        private const string DEFAULT_NOTE = "ホットキーは、ゲームかこの画面が前面にあるときだけ反応します。";
+        private static string DefaultNote
+        {
+            get
+            {
+                return L.T("ホットキーは、ゲームかこの画面が前面にあるときだけ反応します。",
+                    "Hotkeys only work while the game or this window is in front.");
+            }
+        }
 
         private MemoryMappedFile _mmf;
         private MemoryMappedViewAccessor _acc;
@@ -147,7 +199,7 @@ namespace Nonand2PlusTrainer
         private bool _liveInCombat = false;
         private int _liveReserved = 0; // reserved commands the bridge is holding until a save is loaded
 
-        private string _statusToast = DEFAULT_NOTE;
+        private string _statusToast = DefaultNote;
         private Color _statusToastColor;
 
         private TextBox _goldAmountBox;
@@ -175,6 +227,7 @@ namespace Nonand2PlusTrainer
         private Rectangle _btnSoundRect;
         private Rectangle _btnKeyNumRect;
         private Rectangle _btnKeyLaptopRect;
+        private Rectangle _btnLangRect;
         private Rectangle _btnLaunchRect;
         private Rectangle _btnSpeedDownRect;
         private Rectangle _btnSpeedUpRect;
@@ -198,7 +251,7 @@ namespace Nonand2PlusTrainer
 
         public TrainerForm()
         {
-            this.Text = GAME_TITLE + " Plus 17 Trainer";
+            this.Text = GameTitle + " Plus 17 Trainer";
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Bg;
@@ -290,7 +343,7 @@ namespace Nonand2PlusTrainer
             }
             catch (Exception ex)
             {
-                _statusToast = "共有メモリ初期化エラー: " + ex.Message;
+                _statusToast = L.T("共有メモリ初期化エラー: ", "Could not open the shared memory: ") + ex.Message;
                 _statusToastColor = Orange;
             }
         }
@@ -299,96 +352,130 @@ namespace Nonand2PlusTrainer
         {
             // Left column: 9 toggles
             _toggles.Add(new CheatToggleItem {
-                Title = "無敵モード", Info = "味方のHPダメージ・罠ダメージを完全に無効化します。",
+                TitleJa = "無敵モード", TitleEn = "God Mode",
+                InfoJa = "味方のHPダメージ・罠ダメージを完全に無効化します。",
+                InfoEn = "Your party takes no HP damage, including trap damage.",
                 NumKeyLabel = "Num 1", AltKeyLabel = "Alt+1",
                 VkNum = VK_NUMPAD1, NeedCtrlNum = false, VkAlt = '1', NeedAltAlt = true, MmfOffset = 4
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "一撃必殺", Info = "敵へのあらゆる攻撃が 9,999,999 ダメージになります。",
+                TitleJa = "一撃必殺", TitleEn = "One-Hit Kill",
+                InfoJa = "敵へのあらゆる攻撃が 9,999,999 ダメージになります。",
+                InfoEn = "Every attack on an enemy deals 9,999,999 damage.",
                 NumKeyLabel = "Num 2", AltKeyLabel = "Alt+2",
                 VkNum = VK_NUMPAD2, NeedCtrlNum = false, VkAlt = '2', NeedAltAlt = true, MmfOffset = 5
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "SAN値 無限", Info = "スキルのSAN消費がゼロになり、SANダメージも無効になります。",
+                TitleJa = "SAN値 無限", TitleEn = "Infinite SAN",
+                InfoJa = "スキルのSAN消費がゼロになり、SANダメージも無効になります。",
+                InfoEn = "Skills cost no SAN, and SAN damage is blocked.",
                 NumKeyLabel = "Num 3", AltKeyLabel = "Alt+3",
                 VkNum = VK_NUMPAD3, NeedCtrlNum = false, VkAlt = '3', NeedAltAlt = true, MmfOffset = 6
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "スキルクールダウンなし", Info = "味方全員のスキルを毎ターン続けて使えます。",
+                TitleJa = "スキルクールダウンなし", TitleEn = "No Skill Cooldown",
+                InfoJa = "味方全員のスキルを毎ターン続けて使えます。",
+                InfoEn = "The whole party can use its skills every turn.",
                 NumKeyLabel = "Num 4", AltKeyLabel = "Alt+4",
                 VkNum = VK_NUMPAD4, NeedCtrlNum = false, VkAlt = '4', NeedAltAlt = true, MmfOffset = 7
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "探索チーム体力 無限", Info = "マップ移動で体力が減らなくなり、全回復します。",
+                TitleJa = "探索チーム体力 無限", TitleEn = "Infinite Team Stamina",
+                InfoJa = "マップ移動で体力が減らなくなり、全回復します。",
+                InfoEn = "Moving on the map no longer costs team stamina. Also refills it.",
                 NumKeyLabel = "Num 5", AltKeyLabel = "Alt+5",
                 VkNum = VK_NUMPAD5, NeedCtrlNum = false, VkAlt = '5', NeedAltAlt = true, MmfOffset = 8
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "行動体力 無限", Info = "日常パートの行動スタミナ（時間帯）が減らなくなります。",
+                TitleJa = "行動体力 無限", TitleEn = "Infinite Personal Stamina",
+                InfoJa = "日常パートの行動スタミナ（時間帯）が減らなくなります。",
+                InfoEn = "Daily activities no longer cost stamina.",
                 NumKeyLabel = "Num 6", AltKeyLabel = "Alt+6",
                 VkNum = VK_NUMPAD6, NeedCtrlNum = false, VkAlt = '6', NeedAltAlt = true, MmfOffset = 9
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "アイテム・天賦素材 消費なし", Info = "素材が足りなくても天賦を解放でき、アイテムも減りません。",
+                TitleJa = "アイテム・天賦素材 消費なし", TitleEn = "Unlimited Items / Materials",
+                InfoJa = "素材が足りなくても天賦を解放でき、アイテムも減りません。",
+                InfoEn = "Unlock talents without enough materials. Items are not used up either.",
                 NumKeyLabel = "Num 7", AltKeyLabel = "Alt+7",
                 VkNum = VK_NUMPAD7, NeedCtrlNum = false, VkAlt = '7', NeedAltAlt = true, MmfOffset = 10
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "料理ルーレット 常に大成功", Info = "どのタイミングで押しても最高判定になります。",
+                TitleJa = "料理ルーレット 常に大成功", TitleEn = "Cooking: Always Perfect",
+                InfoJa = "どのタイミングで押しても最高判定になります。",
+                InfoEn = "You get the best result no matter when you press.",
                 NumKeyLabel = "Num 8", AltKeyLabel = "Alt+8",
                 VkNum = VK_NUMPAD8, NeedCtrlNum = false, VkAlt = '8', NeedAltAlt = true, MmfOffset = 11
             });
             _toggles.Add(new CheatToggleItem {
-                Title = "ゲーム速度を変更", Info = "移動・演出・バトルを高速化します。< > で倍率を選べます。",
+                TitleJa = "ゲーム速度を変更", TitleEn = "Game Speed",
+                InfoJa = "移動・演出・バトルを高速化します。< > で倍率を選べます。",
+                InfoEn = "Speeds up movement, scenes and battles. Choose the multiplier with < >.",
                 NumKeyLabel = "Ctrl+Num 7", AltKeyLabel = "Ctrl+7",
                 VkNum = VK_NUMPAD7, NeedCtrlNum = true, VkAlt = '7', NeedCtrlAlt = true, MmfOffset = 12
             });
 
             // Right column: 8 instant actions
             _actions.Add(new CheatActionItem {
-                Title = "金貨を追加", Info = "右の数字ぶんの金貨をすぐに加算します。数字は書き換えられます。",
+                TitleJa = "金貨を追加", TitleEn = "Add Gold",
+                InfoJa = "右の数字ぶんの金貨をすぐに加算します。数字は書き換えられます。",
+                InfoEn = "Adds the amount on the right at once. You can edit the number.",
                 NumKeyLabel = "Num 9", AltKeyLabel = "Alt+9",
                 VkNum = VK_NUMPAD9, NeedCtrlNum = false, VkAlt = '9', NeedAltAlt = true,
                 CmdType = 1, DefaultValue = 999999, HasCustomAmount = true
             });
             _actions.Add(new CheatActionItem {
-                Title = "全仲間の好感度 MAX", Info = "リリス・カレン・シャトールー・フーコ・グリーンの好感度を最大にします。",
+                TitleJa = "全仲間の好感度 MAX", TitleEn = "Max Affection (All)",
+                InfoJa = "リリス・カレン・シャトールー・フーコ・グリーンの好感度を最大にします。",
+                InfoEn = "Maxes out the affection of Lilith, Karen, Sartre, Fouco and Green.",
                 NumKeyLabel = "Num 0", AltKeyLabel = "Alt+0",
                 VkNum = VK_NUMPAD0, NeedCtrlNum = false, VkAlt = '0', NeedAltAlt = true,
                 CmdType = 2, DefaultValue = 9999
             });
             _actions.Add(new CheatActionItem {
-                Title = "黒晶 +99,999", Info = "天賦ツリー強化用の黒晶を追加します。",
+                TitleJa = "黒晶 +99,999", TitleEn = "Black Crystal +99,999",
+                InfoJa = "天賦ツリー強化用の黒晶を追加します。",
+                InfoEn = "Adds Black Crystal, used to upgrade the talent tree.",
                 NumKeyLabel = "Ctrl+Num 1", AltKeyLabel = "Ctrl+1",
                 VkNum = VK_NUMPAD1, NeedCtrlNum = true, VkAlt = '1', NeedCtrlAlt = true,
                 CmdType = 3, DefaultValue = 99999
             });
             _actions.Add(new CheatActionItem {
-                Title = "名声 +10,000", Info = "ギルド・街の名声値を 10,000 加算します。",
+                TitleJa = "名声 +10,000", TitleEn = "Reputation +10,000",
+                InfoJa = "ギルド・街の名声値を 10,000 加算します。",
+                InfoEn = "Adds 10,000 reputation.",
                 NumKeyLabel = "Ctrl+Num 2", AltKeyLabel = "Ctrl+2",
                 VkNum = VK_NUMPAD2, NeedCtrlNum = true, VkAlt = '2', NeedCtrlAlt = true,
                 CmdType = 4, DefaultValue = 10000
             });
             _actions.Add(new CheatActionItem {
-                Title = "全キャラ経験値 +50,000", Info = "主人公と仲間全員に経験値を加算します。",
+                TitleJa = "全キャラ経験値 +50,000", TitleEn = "EXP +50,000 (All)",
+                InfoJa = "主人公と仲間全員に経験値を加算します。",
+                InfoEn = "Gives EXP to the main character and all companions.",
                 NumKeyLabel = "Ctrl+Num 3", AltKeyLabel = "Ctrl+3",
                 VkNum = VK_NUMPAD3, NeedCtrlNum = true, VkAlt = '3', NeedCtrlAlt = true,
                 CmdType = 5, DefaultValue = 50000
             });
             _actions.Add(new CheatActionItem {
-                Title = "全キャラ割り振りPt +99", Info = "全員の自由ステータス割り振りポイントを 99 加算します。",
+                TitleJa = "全キャラ割り振りPt +99", TitleEn = "Allocatable Points +99 (All)",
+                InfoJa = "全員の自由ステータス割り振りポイントを 99 加算します。",
+                InfoEn = "Gives everyone 99 attribute points to allocate.",
                 NumKeyLabel = "Ctrl+Num 4", AltKeyLabel = "Ctrl+4",
                 VkNum = VK_NUMPAD4, NeedCtrlNum = true, VkAlt = '4', NeedCtrlAlt = true,
                 CmdType = 6, DefaultValue = 99
             });
             _actions.Add(new CheatActionItem {
-                Title = "全員の全基礎ステータス +50", Info = "筋力・知力・敏捷・体質・意志・魅力・幸運・狡猾を 50 ずつ上げます。",
+                TitleJa = "全員の全基礎ステータス +50", TitleEn = "All Attributes +50 (All)",
+                InfoJa = "筋力・知力・敏捷・体質・意志・魅力・幸運・狡猾を 50 ずつ上げます。",
+                InfoEn = "Strength, Intelligence, Agility, Constitution, Willpower, Charisma, Luck and Cunning +50 each.",
                 NumKeyLabel = "Ctrl+Num 5", AltKeyLabel = "Ctrl+5",
                 VkNum = VK_NUMPAD5, NeedCtrlNum = true, VkAlt = '5', NeedCtrlAlt = true,
                 CmdType = 7, DefaultValue = 50
             });
             _actions.Add(new CheatActionItem {
-                Title = "戦闘に即時勝利", Info = "現在のバトルをすぐ勝利で終わらせ、報酬を受け取ります。",
+                TitleJa = "戦闘に即時勝利", TitleEn = "Win Battle Instantly",
+                InfoJa = "現在のバトルをすぐ勝利で終わらせ、報酬を受け取ります。",
+                InfoEn = "Ends the current battle with a victory and gives its rewards.",
                 NumKeyLabel = "Ctrl+Num 6", AltKeyLabel = "Ctrl+6",
                 VkNum = VK_NUMPAD6, NeedCtrlNum = true, VkAlt = '6', NeedCtrlAlt = true,
                 CmdType = 8, DefaultValue = 1
@@ -431,7 +518,7 @@ namespace Nonand2PlusTrainer
 
         private Font MakeFont(float px, FontStyle style)
         {
-            return new Font("Yu Gothic UI", px * _scale, style, GraphicsUnit.Pixel);
+            return new Font(L.En ? "Segoe UI" : "Yu Gothic UI", px * _scale, style, GraphicsUnit.Pixel);
         }
 
         private int TextWidth(string text, Font font)
@@ -464,20 +551,22 @@ namespace Nonand2PlusTrainer
         {
             int w = ClientSize.Width;
 
-            // top right: [o テンキー] [o ノートPC] [o 効果音] [_] [X]
+            // top right: [English / 日本語] [o テンキー] [o ノートPC] [o 効果音] [_] [X]
             _btnCloseRect = new Rectangle(w - S(32), S(19), S(18), S(18));
             _btnMinRect = new Rectangle(_btnCloseRect.X - S(27), S(19), S(18), S(18));
             int radioPad = S(10) + S(7);          // dot + gap before the text
             int rx = _btnMinRect.X - S(20);
-            _btnSoundRect = RadioRect(ref rx, "効果音", radioPad);
-            _btnKeyLaptopRect = RadioRect(ref rx, "ノートPC", radioPad);
-            _btnKeyNumRect = RadioRect(ref rx, "テンキー", radioPad);
+            _btnSoundRect = RadioRect(ref rx, L.T("効果音", "Sound"), radioPad);
+            _btnKeyLaptopRect = RadioRect(ref rx, L.T("ノートPC", "Laptop"), radioPad);
+            _btnKeyNumRect = RadioRect(ref rx, L.T("テンキー", "Numpad"), radioPad);
+            int langW = TextWidth(OtherLanguage, _fLink) + S(4);
+            _btnLangRect = new Rectangle(rx - S(4) - langW, S(19), langW, S(19));
 
             _coverRect = R(10, 62, 172, 230);
 
             // left panel links
-            _btnLaunchRect = new Rectangle(S(10), S(404), TextWidth("ゲームを起動 (▶)", _fLink) + S(4), S(17));
-            _btnResetAllRect = new Rectangle(S(10), S(423), TextWidth("すべてのスイッチを OFF", _fLink) + S(4), S(17));
+            _btnLaunchRect = new Rectangle(S(10), S(404), TextWidth(L.T("ゲームを起動 (▶)", "Start the game (▶)"), _fLink) + S(4), S(17));
+            _btnResetAllRect = new Rectangle(S(10), S(423), TextWidth(L.T("すべてのスイッチを OFF", "Turn all switches OFF"), _fLink) + S(4), S(17));
 
             for (int i = 0; i < _toggles.Count; i++)
             {
@@ -588,7 +677,7 @@ namespace Nonand2PlusTrainer
             }
 
             PlayFeedbackSound(item.IsOn);
-            SetNote(string.Format("[{0}] を {1} にしました", item.Title, item.IsOn ? "ON" : "OFF"),
+            SetNote(string.Format(L.T("[{0}] を {1} にしました", "[{0}] turned {1}"), item.Title, item.IsOn ? "ON" : "OFF"),
                 item.IsOn ? Orange : TextGray);
             this.Invalidate();
         }
@@ -621,7 +710,7 @@ namespace Nonand2PlusTrainer
             {
                 if (!string.IsNullOrEmpty(label))
                 {
-                    SetNote(string.Format("予約がいっぱいです（{0}件）。ゲームを起動して反映させてください", waiting), Orange);
+                    SetNote(string.Format(L.T("予約がいっぱいです（{0}件）。ゲームを起動して反映させてください", "The queue is full ({0}). Start the game so that it can be applied."), waiting), Orange);
                 }
                 return;
             }
@@ -638,11 +727,11 @@ namespace Nonand2PlusTrainer
             {
                 if (_bridgeConnected)
                 {
-                    SetNote(string.Format("[{0}] を実行しました", label), GoodGreen);
+                    SetNote(string.Format(L.T("[{0}] を実行しました", "[{0}] done"), label), GoodGreen);
                 }
                 else
                 {
-                    SetNote(string.Format("[{0}] を予約しました（予約 {1}件・セーブデータ読み込み後に自動反映）", label, waiting + 1), Orange);
+                    SetNote(string.Format(L.T("[{0}] を予約しました（予約 {1}件・セーブデータ読み込み後に自動反映）", "[{0}] queued ({1} waiting, applied automatically after a save is loaded)"), label, waiting + 1), Orange);
                 }
             }
         }
@@ -774,11 +863,11 @@ namespace Nonand2PlusTrainer
 
                     if (connected && _liveReserved > 0 && reserved == 0)
                     {
-                        SetNote(string.Format("予約していた {0}件 をゲームに反映しました", _liveReserved), GoodGreen);
+                        SetNote(string.Format(L.T("予約していた {0}件 をゲームに反映しました", "Queued actions applied to the game: {0}"), _liveReserved), GoodGreen);
                     }
                     else if (connected && _liveReserved > 0 && reserved < 0)
                     {
-                        SetNote(string.Format("予約していた {0}件 は反映できませんでした。ゲーム内でもう一度押してください", _liveReserved), Orange);
+                        SetNote(string.Format(L.T("予約していた {0}件 は反映できませんでした。ゲーム内でもう一度押してください", "Queued actions that could not be applied: {0}. Press them again in the game."), _liveReserved), Orange);
                     }
 
                     if (connected != _bridgeConnected || g != _liveGold || c != _liveCrystal ||
@@ -825,18 +914,18 @@ namespace Nonand2PlusTrainer
                 {
                     Process.Start("steam://rungameid/" + STEAM_APP_ID);
                 }
-                SetNote("ゲーム (" + GAME_EXE + ") を起動しています...", Orange);
+                SetNote(L.T("ゲーム (" + GAME_EXE + ") を起動しています...", "Starting the game (" + GAME_EXE + ")..."), Orange);
             }
             catch (Exception ex)
             {
-                SetNote("起動できませんでした。Steamからゲームを起動してください: " + ex.Message, Orange);
+                SetNote(L.T("起動できませんでした。Steamからゲームを起動してください: ", "Could not start the game. Please start it from Steam: ") + ex.Message, Orange);
             }
             this.Invalidate();
         }
 
         // ------------------------------------------------------------------ mouse
 
-        // What the mouse is over: -1 nothing, 1..9 header/panel controls, 100+ toggle rows, 200+ action rows
+        // What the mouse is over: -1 nothing, 1..10 header/panel controls, 100+ toggle rows, 200+ action rows
         private int HitTest(Point p)
         {
             if (_btnCloseRect.Contains(p)) return 1;
@@ -848,6 +937,7 @@ namespace Nonand2PlusTrainer
             if (_btnResetAllRect.Contains(p)) return 7;
             if (_btnSpeedDownRect.Contains(p)) return 8;
             if (_btnSpeedUpRect.Contains(p)) return 9;
+            if (_btnLangRect.Contains(p)) return 10;
             for (int i = 0; i < _toggles.Count; i++) if (_toggles[i].RowRect.Contains(p)) return 100 + i;
             for (int i = 0; i < _actions.Count; i++) if (_actions[i].RowRect.Contains(p)) return 200 + i;
             return -1;
@@ -898,16 +988,30 @@ namespace Nonand2PlusTrainer
             if (idx < 0 || idx >= _speedOptions.Length) return;
             _speedIdx = idx;
             SyncTogglesToMmf();
-            SetNote(string.Format("ゲーム速度の倍率を {0:0.0} 倍にしました", _speedOptions[_speedIdx]), Orange);
+            SetNote(string.Format(L.T("ゲーム速度の倍率を {0:0.0} 倍にしました", "Game speed multiplier set to x{0:0.0}"), _speedOptions[_speedIdx]), Orange);
             this.Invalidate();
+        }
+
+        // The link shows the language it switches to, in that language
+        private static string OtherLanguage { get { return L.En ? "日本語" : "English"; } }
+
+        private void SwitchLanguage()
+        {
+            L.En = !L.En;
+            L.Save();
+            this.Text = GameTitle + " Plus 17 Trainer";
+            _tipRow = null;
+            _tip.Hide(this);
+            SetNote(DefaultNote, TextGray);
+            ApplyScale(_scale);     // other font and text widths: lay everything out again
         }
 
         private void SetKeyMode(bool laptop)
         {
             if (_laptopKeyMode == laptop) return;
             _laptopKeyMode = laptop;
-            SetNote(laptop ? "ホットキーを ノートPC用（Alt+数字 / Ctrl+数字）に切り替えました"
-                           : "ホットキーを テンキー（Num）に切り替えました", Orange);
+            SetNote(laptop ? L.T("ホットキーを ノートPC用（Alt+数字 / Ctrl+数字）に切り替えました", "Hotkeys switched to laptop mode (Alt+digit / Ctrl+digit)")
+                           : L.T("ホットキーを テンキー（Num）に切り替えました", "Hotkeys switched to the numpad (Num)"), Orange);
             this.Invalidate();
         }
 
@@ -948,7 +1052,7 @@ namespace Nonand2PlusTrainer
                     foreach (var t in _toggles) t.IsOn = false;
                     SyncTogglesToMmf();
                     PlayFeedbackSound(false);
-                    SetNote("すべてのスイッチを OFF にしました", TextGray);
+                    SetNote(L.T("すべてのスイッチを OFF にしました", "All switches turned OFF"), TextGray);
                     this.Invalidate();
                     return;
                 case 8:
@@ -956,6 +1060,9 @@ namespace Nonand2PlusTrainer
                     return;
                 case 9:
                     SetSpeedIndex(_speedIdx + 1);
+                    return;
+                case 10:
+                    SwitchLanguage();
                     return;
             }
             if (hit >= 200)
@@ -1082,7 +1189,7 @@ namespace Nonand2PlusTrainer
                 int d = S(64);
                 g.DrawIcon(_gameIcon, new Rectangle(r.X + (r.Width - d) / 2, r.Y + (r.Height - d) / 2 - S(14), d, d));
             }
-            TextRenderer.DrawText(g, GAME_TITLE, _fSmall, new Rectangle(r.X + S(6), r.Bottom - S(64), r.Width - S(12), S(50)),
+            TextRenderer.DrawText(g, GameTitle, _fSmall, new Rectangle(r.X + S(6), r.Bottom - S(64), r.Width - S(12), S(50)),
                 TextGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
         }
 
@@ -1092,38 +1199,38 @@ namespace Nonand2PlusTrainer
 
             int x = S(10);
             int wd = S(178);
-            TextRenderer.DrawText(g, "ゲームプロセス名:", _fSmall, new Rectangle(x, S(302), wd, S(16)), TextGray, LeftMid);
+            TextRenderer.DrawText(g, L.T("ゲームプロセス名:", "Game process name:"), _fSmall, new Rectangle(x, S(302), wd, S(16)), TextGray, LeftMid);
             TextRenderer.DrawText(g, GAME_EXE, _fSmall, new Rectangle(x, S(317), wd, S(16)), TextGray, LeftMid);
 
-            string pid = _processRunning ? _gamePid.ToString() : "未検出";
-            TextRenderer.DrawText(g, "プロセスID: " + pid, _fSmall, new Rectangle(x, S(341), wd, S(16)), TextGray, LeftMid);
+            string pid = _processRunning ? _gamePid.ToString() : L.T("未検出", "not found");
+            TextRenderer.DrawText(g, L.T("プロセスID: ", "Process ID: ") + pid, _fSmall, new Rectangle(x, S(341), wd, S(16)), TextGray, LeftMid);
 
             string state;
             Color stateColor;
             if (_bridgeConnected)
             {
-                state = "接続済み" + (_liveInCombat ? "（戦闘中）" : "") +
-                        (_liveReserved > 0 ? string.Format(" 予約 {0}件", _liveReserved) : "");
+                state = L.T("接続済み", "Connected") + (_liveInCombat ? L.T("（戦闘中）", " (battle)") : "") +
+                        (_liveReserved > 0 ? string.Format(L.T(" 予約 {0}件", ", {0} queued"), _liveReserved) : "");
                 stateColor = GoodGreen;
             }
             else if (_processRunning)
             {
-                state = "検出（ゲーム再起動で有効）";
+                state = L.T("検出（ゲーム再起動で有効）", "Found (restart the game)");
                 stateColor = Orange;
             }
             else
             {
-                state = "ゲームの起動待ち";
+                state = L.T("ゲームの起動待ち", "Waiting for the game");
                 stateColor = Orange;
             }
-            TextRenderer.DrawText(g, "状態:", _fSmall, new Rectangle(x, S(365), wd, S(16)), TextGray, LeftMid);
+            TextRenderer.DrawText(g, L.T("状態:", "Status:"), _fSmall, new Rectangle(x, S(365), wd, S(16)), TextGray, LeftMid);
             TextRenderer.DrawText(g, state, _fSmall, new Rectangle(x, S(380), wd, S(16)), stateColor, LeftMid);
 
             if (!_processRunning)
             {
-                TextRenderer.DrawText(g, "ゲームを起動 (▶)", _fLink, _btnLaunchRect, _hoverId == 6 ? OrangeHot : TextGray, LeftMid);
+                TextRenderer.DrawText(g, L.T("ゲームを起動 (▶)", "Start the game (▶)"), _fLink, _btnLaunchRect, _hoverId == 6 ? OrangeHot : TextGray, LeftMid);
             }
-            TextRenderer.DrawText(g, "すべてのスイッチを OFF", _fLink, _btnResetAllRect, _hoverId == 7 ? OrangeHot : TextGray, LeftMid);
+            TextRenderer.DrawText(g, L.T("すべてのスイッチを OFF", "Turn all switches OFF"), _fLink, _btnResetAllRect, _hoverId == 7 ? OrangeHot : TextGray, LeftMid);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1138,12 +1245,14 @@ namespace Nonand2PlusTrainer
 
             // ---- title block (centred over the left part) and the options at the top right
             Rectangle titleArea = new Rectangle(0, S(6), S(390), S(26));
-            TextRenderer.DrawText(g, GAME_TITLE, _fTitle, titleArea, Orange, CenterMid);
-            TextRenderer.DrawText(g, "v1.0+ Plus 17 Trainer", _fSub, new Rectangle(0, S(31), S(390), S(20)), TextWhite, CenterMid);
+            // the English name is too long for one line, so its second half moves down
+            TextRenderer.DrawText(g, L.T(GameTitle, "The NOexistenceN of Morphean Paradox"), _fTitle, titleArea, Orange, CenterMid);
+            TextRenderer.DrawText(g, L.T("v1.0+ Plus 17 Trainer", "The Forest of Silver Shallots - Plus 17 Trainer"), _fSub, new Rectangle(0, S(31), S(390), S(20)), TextWhite, CenterMid);
 
-            DrawRadio(g, _btnKeyNumRect, "テンキー", !_laptopKeyMode, _hoverId == 4);
-            DrawRadio(g, _btnKeyLaptopRect, "ノートPC", _laptopKeyMode, _hoverId == 5);
-            DrawRadio(g, _btnSoundRect, "効果音", _soundEnabled, _hoverId == 3);
+            TextRenderer.DrawText(g, OtherLanguage, _fLink, _btnLangRect, _hoverId == 10 ? OrangeHot : TextGray, LeftMid);
+            DrawRadio(g, _btnKeyNumRect, L.T("テンキー", "Numpad"), !_laptopKeyMode, _hoverId == 4);
+            DrawRadio(g, _btnKeyLaptopRect, L.T("ノートPC", "Laptop"), _laptopKeyMode, _hoverId == 5);
+            DrawRadio(g, _btnSoundRect, L.T("効果音", "Sound"), _soundEnabled, _hoverId == 3);
 
             float penW = Math.Max(1.5f, 2f * _scale);
             using (Pen op = new Pen(_hoverId == 2 ? OrangeHot : Orange, penW))
@@ -1163,8 +1272,8 @@ namespace Nonand2PlusTrainer
             DrawLeftPanel(g);
 
             // ---- column headings with a rule under them
-            TextRenderer.DrawText(g, "ホットキー", _fHead, R(LEFT_KEY_X, 60, 110, 24), TextWhite, LeftMid);
-            TextRenderer.DrawText(g, "オプション", _fHead, R(LEFT_LABEL_X, 60, 160, 24), TextWhite, LeftMid);
+            TextRenderer.DrawText(g, L.T("ホットキー", "Hotkeys"), _fHead, R(LEFT_KEY_X, 60, 110, 24), TextWhite, LeftMid);
+            TextRenderer.DrawText(g, L.T("オプション", "Options"), _fHead, R(LEFT_LABEL_X, 60, 160, 24), TextWhite, LeftMid);
             using (Pen lp = new Pen(LineGray, 1f))
                 g.DrawLine(lp, S(192), S(86), w - S(10), S(86));
 
@@ -1201,24 +1310,31 @@ namespace Nonand2PlusTrainer
 
             // ---- live values from the game
             int statY = ROWS_Y + _actions.Count * ROW_H + GROUP_GAP + 14;
-            TextRenderer.DrawText(g, "現在のステータス", _fHead, R(RIGHT_KEY_X, statY, 300, 24), Orange, LeftMid);
+            TextRenderer.DrawText(g, L.T("現在のステータス", "Current Status"), _fHead, R(RIGHT_KEY_X, statY, 300, 24), Orange, LeftMid);
             if (_bridgeConnected)
             {
-                string line1 = string.Format("金貨 {0:N0}　　黒晶 {1:N0}　　名声 {2:N0}", _liveGold, _liveCrystal, _liveReputation);
-                string line2 = string.Format("行動体力 {0} / {1}　　探索体力 {2}", _liveEnergy, _liveMaxEnergy, _liveTeamEnergy);
-                TextRenderer.DrawText(g, line1, _fRow, R(RIGHT_KEY_X, statY + 28, 378, ROW_H), TextWhite, LeftMid);
-                TextRenderer.DrawText(g, line2, _fRow, R(RIGHT_KEY_X, statY + 28 + ROW_H, 378, ROW_H), TextWhite, LeftMid);
+                // the English words are longer, so they get one more line
+                string[] lines = L.En
+                    ? new string[] {
+                        string.Format("Gold {0:N0}      Reputation {1:N0}", _liveGold, _liveReputation),
+                        string.Format("Black Crystal {0:N0}", _liveCrystal),
+                        string.Format("Personal Stamina {0} / {1}      Team Stamina {2}", _liveEnergy, _liveMaxEnergy, _liveTeamEnergy) }
+                    : new string[] {
+                        string.Format("金貨 {0:N0}　　黒晶 {1:N0}　　名声 {2:N0}", _liveGold, _liveCrystal, _liveReputation),
+                        string.Format("行動体力 {0} / {1}　　探索体力 {2}", _liveEnergy, _liveMaxEnergy, _liveTeamEnergy) };
+                for (int i = 0; i < lines.Length; i++)
+                    TextRenderer.DrawText(g, lines[i], _fRow, R(RIGHT_KEY_X, statY + 28 + i * ROW_H, 378, ROW_H), TextWhite, LeftMid);
             }
             else
             {
-                TextRenderer.DrawText(g, "ゲームに接続すると 金貨・黒晶・名声・体力 を表示します。", _fSmall,
+                TextRenderer.DrawText(g, L.T("ゲームに接続すると 金貨・黒晶・名声・体力 を表示します。", "Your gold, crystals, reputation and stamina appear here."), _fSmall,
                     R(RIGHT_KEY_X, statY + 28, 378, ROW_H), TextDim, LeftMid);
             }
 
             // ---- notes line at the bottom
             using (Pen lp = new Pen(LineGray, 1f))
                 g.DrawLine(lp, S(192), h - S(36), w - S(10), h - S(36));
-            TextRenderer.DrawText(g, "メモ: " + _statusToast, _fSmall, new Rectangle(S(192), h - S(34), w - S(202), S(30)),
+            TextRenderer.DrawText(g, L.T("メモ: ", "Note: ") + _statusToast, _fSmall, new Rectangle(S(192), h - S(34), w - S(202), S(30)),
                 _statusToastColor, CenterMid | TextFormatFlags.EndEllipsis);
 
             using (Pen borderPen = new Pen(Color.FromArgb(70, 70, 70), 1f))

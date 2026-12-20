@@ -1,8 +1,10 @@
 # nonand2 Plus 17 Trainer
 
+**日本語** ｜ [English](README.en.md)
+
 **[ダウンロード](../../releases/latest)** ｜ [入れ方](#入れ方) ｜ [使い方](#使い方) ｜ [ゲームの Steam ページ](https://store.steampowered.com/app/3942480/)
 
-**English:** Unofficial trainer with 17 functions (a control window plus a BepInEx 6 plugin) for the single-player Steam game *The NOexistenceN of Morphean Paradox : The Forest of Silver Shallots* (不/存在的逐梦者：银葱之森, app ID 3942480). Documentation is in Japanese.
+**English:** Unofficial trainer with 17 functions (a control window plus a BepInEx 6 plugin) for the single-player Steam game *The NOexistenceN of Morphean Paradox : The Forest of Silver Shallots* (不/存在的逐梦者：银葱之森, app ID 3942480). The trainer window can be switched to English. See [README.en.md](README.en.md).
 
 『存在/しない逐夢者：銀葱の森』用のシングルプレイ向けチートトレーナーです。
 
@@ -26,7 +28,7 @@
 2. `Nonand2TrainerBridge.dll` を `<ゲームフォルダ>\BepInEx\plugins\` に置く。
 3. `nonand2_Trainer.exe` を好きな場所に置く（ゲームフォルダでも構いません）。
 
-外すときは、この 2 つのファイルを削除します。
+外すときは、この 2 つのファイルを削除します（`nonand2_Trainer.lang` があれば、それも削除します）。
 
 ## 使い方
 
@@ -39,6 +41,9 @@
 - ゲームの起動前（またはセーブデータを読み込む前）に押した即時実行の機能は「予約」され、
   セーブデータを読み込んだあとに自動で反映されます。
 - トレーナーを閉じると、スイッチはすべて OFF に戻ります。
+- 画面の言語は、上の **「English」／「日本語」** をクリックすると切り替わります（1.1.0）。
+  選んだ言語は、exe と同じフォルダの `nonand2_Trainer.lang` に保存されます。
+  選ぶ前は、Windows の地域か表示言語が日本語なら日本語、それ以外は英語で表示します。
 
 ## 機能一覧（17 機能）
 
@@ -98,6 +103,7 @@ exe にアイコンを付けたい場合は、同じフォルダに `trainer_ico
 
 ## 更新履歴
 
+- **1.1.0** … 操作画面を英語に切り替えられるようにしました。機能とプラグイン（DLL）は 1.0.0 と同じです。
 - **1.0.0** … 最初の公開版。
 
 1.0.0 は nonand2-mods リポジトリ（~~[https://github.com/ymd3bro/nonand2-mods](https://github.com/ymd3bro/nonand2-mods)~~）の `trainer` フォルダで公開していました。
