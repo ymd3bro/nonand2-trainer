@@ -18,7 +18,7 @@ Write-Host '1. Compiling nonand2_Trainer.exe...'
 $guiArgs = @('/nologo', '/optimize', '/platform:x64', '/target:winexe',
   '/r:System.dll', '/r:System.Core.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
   "/out:$out\nonand2_Trainer.exe")
-$icon = Join-Path $src 'trainer_icon.ico'          # optional: put your own icon here
+$icon = Join-Path $src 'trainer_icon.ico'          # replace it to use your own icon
 if (Test-Path $icon) { $guiArgs += "/win32icon:$icon" }
 & $csc $guiArgs "$src\Nonand2TrainerGui.cs" "$src\Nonand2TrainerUi.cs"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

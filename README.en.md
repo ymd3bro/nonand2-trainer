@@ -120,7 +120,7 @@ The C# compiler that ships with Windows (.NET Framework 4) is enough. No SDK is 
 ```
 
 Pass a game folder that has BepInEx installed as `-GameDir`. The results are written to `build\`.
-To give the exe an icon, put `trainer_icon.ico` in the same folder before building.
+The icon of the exe is `trainer_icon.ico` (drawn for this trainer). To use another one, replace the file before building.
 
 ## Changelog
 
