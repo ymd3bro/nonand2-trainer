@@ -34,6 +34,20 @@ Developed with BepInEx 6.0.0-be.793 and Unity 2022.3.62f2.
 
 To uninstall, delete these two files (and `nonand2_Trainer.lang`, if it exists).
 
+### Hiding the black window (the BepInEx console)
+
+With BepInEx installed, a black console window that shows the log opens together with the game. To hide it, open
+`<game folder>\BepInEx\config\BepInEx.cfg` in Notepad and set `Enabled` under `[Logging.Console]` to `false`.
+
+```ini
+[Logging.Console]
+Enabled = false
+```
+
+- The log is still written to `<game folder>\BepInEx\LogOutput.log`.
+- `BepInEx.cfg` is created when the game is started once with BepInEx installed. Reinstalling BepInEx brings the console back.
+- The red line `A scripted object ... has a different serialization layout when loading` in the console comes from the game itself on every start and has nothing to do with mods.
+
 ## Usage
 
 1. Start `nonand2_Trainer.exe`, either before or after starting the game.
